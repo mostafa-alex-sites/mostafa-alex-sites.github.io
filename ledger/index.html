@@ -120,8 +120,8 @@
   .padsheet .key{min-height:58px;font-size:24px}
   .padsheet .primary{margin-top:0;min-height:58px}
   .padsheet .ghost{margin-top:0;min-height:50px}
-  #padNewItem .inp{min-height:48px}
-  #padNewItem .ghost{margin-top:8px}
+  #padSearch{min-height:48px;font-size:17px}
+  .padsheet .items .chip{font-size:14px;padding:8px 12px}
   .padval{
     flex:none;background:#f2f7f8;border:1.5px solid var(--line);border-radius:16px;text-align:center;
     font-size:36px;font-weight:800;padding:8px;margin:0;font-variant-numeric:tabular-nums;
@@ -205,12 +205,11 @@
     <div id="padIncomeName" hidden style="flex:none">
       <input class="inp" id="padIncomeInput" placeholder="اسم الإيراد (مثلاً: تحصيل كاش)" autocomplete="off">
     </div>
+    <div id="padSearchWrap" hidden style="flex:none">
+      <input class="inp" id="padSearch" placeholder="دوّر على بند…" autocomplete="off">
+    </div>
     <div id="padCurrent" class="padcur" hidden></div>
     <div id="padItems" class="items" hidden></div>
-    <div id="padNewItem" hidden style="margin-top:10px">
-      <input class="inp" id="padNewItemInput" placeholder="اسم البند الجديد" autocomplete="off">
-      <button class="ghost" id="padNewItemSave">ضيف البند</button>
-    </div>
     <div class="padval" id="padVal">0</div>
     <div class="keys" id="padKeys"></div>
     <button class="primary" id="padSave">احفظ</button>
@@ -483,8 +482,7 @@
     $('#padTitle').textContent = title;
     $('#padDelete').hidden = !((mode === 'expense' && pad.expId) || (mode === 'income' && pad.incId));
     $('#padIncomeName').hidden = (mode !== 'income');
-    $('#padNewItem').hidden = true;
-    $('#padNewItemInput').value = '';
+    $('#padSearch').value = '';
     renderPadItems();
     drawPadValue();
     $('#padOverlay').hidden = false;
@@ -496,20 +494,31 @@
   }
   function renderPadItems(){
     var box = $('#padItems');
-    box.textContent = '';
     var cur = $('#padCurrent');
-    if (pad.mode !== 'expense') { box.hidden = true; cur.hidden = true; return; }
+    var sw = $('#padSearchWrap');
+    box.textContent = '';
+    if (pad.mode !== 'expense') { box.hidden = true; cur.hidden = true; sw.hidden = true; return; }
     box.hidden = false;
     cur.hidden = false;
+    sw.hidden = false;
     cur.textContent = 'البند: ' + (pad.item || 'اختار بند');
-    state.items.forEach(function(it){
+
+    var q = ($('#padSearch').value || '').trim();
+    var list = state.items.filter(function(it){ return !q || it.name.indexOf(q) >= 0; });
+    list.forEach(function(it){
       var b = el('button', 'chip' + (it.name === pad.item ? ' on' : ''), it.name);
       b.setAttribute('data-item', it.name);
       box.appendChild(b);
     });
-    var nb = el('button', 'chip new', '＋ بند جديد');
-    nb.setAttribute('data-newitem', '1');
-    box.appendChild(nb);
+    if (q && !list.some(function(it){ return it.name === q; })) {
+      var nb = el('button', 'chip new', '＋ بند جديد: ' + q);
+      nb.setAttribute('data-newitem-name', q);
+      box.appendChild(nb);
+    } else if (!q) {
+      var nb2 = el('button', 'chip new', '＋ بند جديد');
+      nb2.setAttribute('data-newitem', '1');
+      box.appendChild(nb2);
+    }
   }
   function drawPadValue(){
     $('#padVal').textContent = pad.value ? Number(pad.value).toLocaleString('en-US') : '0';
@@ -678,12 +687,29 @@
     }
 
     var chip = t.closest ? t.closest('[data-item]') : null;
-    if (chip) { pad.item = chip.getAttribute('data-item'); renderPadItems(); return; }
+    if (chip) {
+      pad.item = chip.getAttribute('data-item');
+      $('#padSearch').value = '';
+      renderPadItems();
+      return;
+    }
+
+    var nn = t.closest ? t.closest('[data-newitem-name]') : null;
+    if (nn) {
+      var nm = nn.getAttribute('data-newitem-name').trim().slice(0, 40);
+      if (nm) {
+        if (!state.items.some(function(x){ return x.name === nm; })) state.items.push({ name: nm, type: 'out' });
+        pad.item = nm;
+        $('#padSearch').value = '';
+        save();
+        renderPadItems();
+      }
+      return;
+    }
 
     var ni = t.closest ? t.closest('[data-newitem]') : null;
     if (ni) {
-      $('#padNewItem').hidden = false;
-      setTimeout(function(){ try { $('#padNewItemInput').focus(); } catch (e) {} }, 80);
+      setTimeout(function(){ try { $('#padSearch').focus(); } catch (e) {} }, 60);
       return;
     }
 
@@ -704,16 +730,7 @@
     }
   });
 
-  $('#padNewItemSave').addEventListener('click', function(){
-    var v = ($('#padNewItemInput').value || '').trim().slice(0, 40);
-    if (!v) return;
-    if (!state.items.some(function(x){ return x.name === v; })) state.items.push({ name: v, type: 'out' });
-    pad.item = v;
-    $('#padNewItemInput').value = '';
-    $('#padNewItem').hidden = true;
-    save();
-    renderPadItems();
-  });
+  $('#padSearch').addEventListener('input', function(){ renderPadItems(); });
 
   $('#padClose').addEventListener('click', closePad);
   $('#padOverlay').addEventListener('click', function(ev){ if (ev.target === $('#padOverlay')) closePad(); });
