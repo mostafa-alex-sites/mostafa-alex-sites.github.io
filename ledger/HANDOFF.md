@@ -1,0 +1,45 @@
+# Ledger app (دفتر الصيدلية) — handoff
+
+## What it is
+A single-page, offline Arabic (Egyptian) ledger for closing a pharmacy's day, in `ledger/`.
+One user, on his own phone (installed APK or the home-screen link). No server, no account, nothing paid.
+
+## Live and build
+- App: https://mostafa-alex-sites.github.io/ledger/
+- APK: https://mostafa-alex-sites.github.io/ledger/ledger.apk
+- Source: this folder (`index.html`, `sw.js`, `manifest.webmanifest`, icons). Pushing to `main` publishes the repo root; Pages takes ~30 s.
+- The APK is a small WebView wrapper around `assets/www/index.html` + `assets/www/sw.js`.
+
+## Data model, in plain words
+- Everything is one JSON blob in `localStorage['ledger.v1']` on the device. Nothing leaves the phone.
+- Top level: `shiftNames` (3), `gamOpen` (opening جمعية balance, 11,000), `startHour` (9), `items` (the 33 expense items), `days` keyed `YYYY-MM-DD`, `current`.
+- A day is `{start, income[], shifts[3], expenses[]}`; a movement is `{id, item, amount, ts}`. فاضل = (start + income) + sum(shifts) − sum(expenses).
+- Day boundary is 9 AM: anything logged before 09:00 counts on the previous day, so a close as late as 5 AM still lands on the right day. Editable in settings.
+- The three shifts are three plain amounts typed per day. A shift is only a tag, never a gate.
+- جمعية works both ways: as an expense it raises the جمعية balance and lowers فاضل; as income (borrowing) it lowers the balance and raises فاضل. Balance = 11,000 opening + expense-جمعية − income-جمعية.
+- All 33 items are expense-type by default (the pharmacy pays out). The item list is editable, and a new name typed in the pad persists.
+
+## Rules that must not break
+- The ledger stays free of gating. No shift, no attendance, nothing may block logging money or add a tap.
+- The bottom bar auto-hides after 4 s (6 s when it carries an undo) and a tap dismisses it.
+- The pad stays usable with the keyboard open: item strip height-capped and scrollable, keypad fixed, sheet and save button above the keyboard.
+- Hardware back pops one sheet at a time (WebView `onBackPressed` → `history.back()` + `popOverlay`).
+- Typing an item filters the list live (diacritics and همزة-insensitive substring) and offers «+ بند جديد: <typed>».
+- In-app confirm dialogs only, never `window.confirm` / `window.prompt`.
+
+## Cancelled — do not rebuild
+- An employees/salaries section and an attendance-per-shift section were both cancelled by the user on Dec 11, 2026 («الغى الفكرة و رجعيلى الداتا زى ماهى»). v3.0/v3.1 shipped a «تسجيل حضور» card and v3.2 removed it. Do not bring it back unless he asks again.
+- v3.2 preserves legacy fields in the stored JSON (an old `sh` on a movement, an old `attendance` key) and simply does not show them. `keepExtra` in `load()` / `save()` does that: never strip unknown keys, and never rewrite his stored data.
+
+## Version history
+1.0 first ledger with the big keypad · 1.1 the 33 items · 1.2 income list, fixed keypad · 1.3 item search · 1.4 جمعية totals · 1.5 جمعية opening 11,000 + balance · 1.6 9 AM day start · 1.7 جمعية in both directions · 1.8 edit/delete any movement, رجوع in every sheet · 1.9 clean edit pad + hardware back · 2.0 live item suggestions, all-items list, keyboard-aware sheet · 3.0 attendance section added · 3.1 bottom bar auto-hides and dismisses · 3.2 attendance removed again: the 2.0 ledger plus the 3.1 bar. (A v4.0 employees build existed locally and was never published.)
+
+## Building the APK
+- Needs the Android SDK, a JDK, and the signing key.
+- Signing key: `dawaya.jks`, alias `dawaya`, certificate SHA-256 `F4:28:4A:42:09:EB:23:C2:62:C7:AC:32:91:49:3F:DB:CF:1D:54:D6:00:76:7D:E4:2B:E1:FB:42:8B:E5:FE:AF`. Keep this key safe: without it a new APK will not install over the installed one, and the user would have to uninstall and lose his data. The password is held in the user's vault, never in this repo.
+- Bump `versionCode` and `versionName` in `AndroidManifest.xml` and `CACHE` in `sw.js` on every release, copy `index.html` and `sw.js` into `assets/www/`, build, then confirm the packaged `assets/www/index.html` md5 matches the repo file.
+
+## Before shipping a change
+- Serve the folder and drive it at 720x1600 with the keyboard open: suggestions appear while typing, the sheet and its save button stay above the keyboard, the pad never scrolls out of view.
+- Check the numbers: seed a known state, then compare before and after — expense count and total, income count and total, opening balance, shift totals, جمعية balance, فاضل. They must be identical except for what you deliberately changed.
+- Confirm the packaged APK's `index.html` md5 equals the repo file, and poll the live URL for a marker string until the new file is served.
