@@ -1,5 +1,5 @@
 /* دوايا — تخزين أوفلاين بسيط */
-var CACHE = 'dawaya-v2';
+var CACHE = 'dawaya-v3';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {

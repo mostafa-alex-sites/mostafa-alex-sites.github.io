@@ -62,6 +62,20 @@
   .bar.full i{background:#15803d}
   .sum-note{margin-top:10px;font-size:16px;color:var(--muted)}
   .sum-note.done{color:#15803d;font-weight:700}
+  .day-since{margin-top:2px;font-size:14px;color:var(--muted)}
+  .day-acts{display:flex;gap:8px;margin-top:12px}
+  .daybtn{
+    flex:1;min-height:54px;border:1.5px solid var(--line);border-radius:14px;background:#f7fafb;
+    color:var(--accent-d);font:inherit;font-size:16px;font-weight:800;cursor:pointer;
+  }
+  .daybtn.new{background:var(--accent);border-color:var(--accent);color:#fff}
+  .daybtn:active{opacity:.88}
+  .dh-row{display:flex;align-items:center;gap:10px;background:#f7fafb;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:8px}
+  .dh-row .dh-l{flex:1;min-width:0}
+  .dh-row b{display:block;font-size:16px}
+  .dh-row span{display:block;font-size:13px;color:var(--muted)}
+  .dh-row i{font-style:normal;font-size:14px;font-weight:800;color:var(--accent-d);flex:none}
+  .dh-row.short i{color:var(--warn)}
 
   h2.sec{font-size:18px;margin:22px 2px 10px;display:flex;align-items:center;gap:8px}
   h2.sec .count{
@@ -263,7 +277,7 @@
   var KEY = 'dawaya.v1';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاتنين','الثلاثا','الأربعا','الخميس','الجمعة','السبت'];
-  var state = { v: 1, seeded: false, meds: [], archived: [] };
+  var state = { v: 1, seeded: false, meds: [], archived: [], day: null, dayHistory: [] };
   var SEED = [
     { name: 'Verserc', perDay: 2 },
     { name: 'Amocerebral', perDay: 2 },
@@ -312,7 +326,9 @@
           v: 1,
           seeded: !!p.seeded,
           meds: p.meds.map(normMed),
-          archived: Array.isArray(p.archived) ? p.archived.map(normMed) : []
+          archived: Array.isArray(p.archived) ? p.archived.map(normMed) : [],
+          day: normDayState(p.day),
+          dayHistory: Array.isArray(p.dayHistory) ? p.dayHistory.map(normDayRec).filter(function(d){ return d.openedAt; }) : []
         };
       }
     } catch (e) { /* بيانات تالفة: نبدأ من جديد بدل ما نكسر الصفحة */ }
@@ -329,9 +345,140 @@
       state.seeded = true;
       save();
     }
+    ensureDay();
   }
 
   function dayKey(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+  /* ---------- اليوم بإيد المستخدم ----------
+     مفيش تصفير تلقائي بالساعة خالص. اليوم بيفضل فاتح لحد ما يدوس «يوم جديد».
+     كل الجرعات بتفضل محفوظة في med.logs للأبد، واللي بيتغير هو بداية اليوم بس.
+  */
+  function dayStartMs(){ return (state.day && state.day.openedAt) || 0; }
+  function normDayState(d){
+    if (!d || typeof d !== 'object') return null;
+    var at = Number(d.openedAt) || 0;
+    if (!at) return null;
+    return { id: d.id || uid(), openedAt: at };
+  }
+  function normDayRec(d){
+    if (!d || typeof d !== 'object') return { openedAt: 0, closedAt: 0, taken: [] };
+    return {
+      id: d.id || uid(),
+      openedAt: Number(d.openedAt) || 0,
+      closedAt: Number(d.closedAt) || 0,
+      taken: Array.isArray(d.taken) ? d.taken.map(function(x){
+        return {
+          name: String((x && x.name) || '').slice(0, 80),
+          taken: Math.max(0, parseInt((x && x.taken), 10) || 0),
+          perDay: Math.max(1, parseInt((x && x.perDay), 10) || 1)
+        };
+      }) : []
+    };
+  }
+  function latestLogTs(){
+    var latest = 0;
+    state.meds.concat(state.archived || []).forEach(function(m){
+      (m.logs || []).forEach(function(l){ if (l.ts > latest) latest = l.ts; });
+    });
+    return latest;
+  }
+  /* أول تشغيل للنسخة الجديدة: اليوم يبدأ من يوم آخر جرعة مسجلة (لو دي من إمبارح أو النهاردة)
+     عشان الجرعات اللي اتسجلت قبل نص الليل ترجع تبان زي ما كانت. مفيش جرعة بتتغير أو تتمسح. */
+  function ensureDay(){
+    if (state.day && state.day.openedAt) return;
+    var today0 = new Date(); today0.setHours(0, 0, 0, 0);
+    var latest = latestLogTs();
+    var at = today0.getTime();
+    if (latest && latest >= today0.getTime() - 24 * 3600 * 1000) {
+      var d = new Date(latest); d.setHours(0, 0, 0, 0);
+      at = d.getTime();
+    }
+    state.day = { id: uid(), openedAt: at };
+    save();
+  }
+  function dayTitle(){
+    var d = new Date(dayStartMs() || Date.now());
+    return 'يوم ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+  }
+  function daySinceText(){
+    var ms = Date.now() - dayStartMs();
+    if (!dayStartMs() || ms < 0) ms = 0;
+    var m = Math.floor(ms / 60000), h = Math.floor(m / 60), dd = Math.floor(h / 24);
+    if (m < 1) return 'اليوم فاتح دلوقتي';
+    if (m < 60) return 'اليوم فاتح من ' + pl(m, ['دقيقة', 'دقيقتين', 'دقايق', 'دقيقة']);
+    if (h < 24) return 'اليوم فاتح من ' + pl(h, ['ساعة', 'ساعتين', 'ساعات', 'ساعة']) + (m % 60 ? ' و' + (m % 60) + ' د' : '');
+    return 'اليوم فاتح من ' + pl(dd, ['يوم', 'يومين', 'أيام', 'يوم']) + (h % 24 ? ' و' + pl(h % 24, ['ساعة', 'ساعتين', 'ساعات', 'ساعة']) : '');
+  }
+  function dayTotals(){
+    var done = 0, total = 0;
+    state.meds.forEach(function(m){
+      total += m.perDay;
+      done += Math.min(logsToday(m).length, m.perDay);
+    });
+    return { done: done, total: total };
+  }
+  function closeDay(){
+    var start = dayStartMs(), title = dayTitle();
+    var t = dayTotals();
+    var rec = {
+      id: uid(),
+      openedAt: start,
+      closedAt: Date.now(),
+      taken: state.meds.map(function(m){
+        return { name: m.name, taken: logsToday(m).length, perDay: m.perDay };
+      })
+    };
+    askConfirm('تقفل ' + title + '؟',
+      'اليوم هيتحفظ في السجل (خدت ' + t.done + ' من ' + pl(t.total, DOSE) + ')، وكل الجرعات هترجع «لسه» واليوم يبدأ من جديد. الجرعات المسجلة نفسها مش بتتمسح.',
+      'أيوه، يوم جديد',
+      function(){
+        state.dayHistory.push(rec);
+        state.day = { id: uid(), openedAt: Date.now() };
+        save(); render();
+        showSnack('قفلنا ' + title + ' وبدأ يوم جديد', null);
+      });
+  }
+  function openDayHistory(){
+    var ov = el('div', 'overlay');
+    var sheet = el('div', 'sheet');
+    var head = el('div', 'sheet-head');
+    head.appendChild(el('h2', null, 'الأيام اللي قفلتها'));
+    var x = el('button', 'x', '✕');
+    x.addEventListener('click', function(){ ov.parentNode.removeChild(ov); });
+    head.appendChild(x);
+    sheet.appendChild(head);
+    if (!state.dayHistory.length) {
+      sheet.appendChild(el('p', 'confirm-text', 'لسه مقفلتش يوم بإيدك. لما تدوس «يوم جديد» اليوم القديم بيتحفظ هنا بكل اللي اتاخد فيه.'));
+    }
+    state.dayHistory.slice().sort(function(a, b){ return b.closedAt - a.closedAt; }).forEach(function(rec){
+      var d0 = new Date(rec.openedAt), d1 = new Date(rec.closedAt);
+      var done = 0, total = 0;
+      rec.taken.forEach(function(y){ done += Math.min(y.taken, y.perDay); total += y.perDay; });
+      var top = el('div', 'dh-row');
+      var l = el('div', 'dh-l');
+      l.appendChild(el('b', null, 'يوم ' + d0.getDate() + ' ' + MONTHS[d0.getMonth()]));
+      l.appendChild(el('span', null, 'من ' + d0.getDate() + ' ' + MONTHS[d0.getMonth()] + ' ' + clock(d0) + ' لـ ' + d1.getDate() + ' ' + MONTHS[d1.getMonth()] + ' ' + clock(d1)));
+      top.appendChild(l);
+      top.appendChild(el('i', null, done + ' من ' + total));
+      sheet.appendChild(top);
+      rec.taken.forEach(function(y){
+        if (!y.taken) return;
+        var r = el('div', 'dh-row' + (y.taken < y.perDay ? ' short' : ''));
+        var l2 = el('div', 'dh-l');
+        l2.appendChild(el('b', null, y.name));
+        r.appendChild(l2);
+        r.appendChild(el('i', null, y.taken + ' من ' + y.perDay));
+        sheet.appendChild(r);
+      });
+    });
+    var ok = el('button', 'primary', 'تمام');
+    ok.addEventListener('click', function(){ ov.parentNode.removeChild(ov); });
+    sheet.appendChild(ok);
+    ov.appendChild(sheet);
+    ov.addEventListener('click', function(ev){ if (ev.target === ov) ov.parentNode.removeChild(ov); });
+    document.body.appendChild(ov);
+  }
   function clock(d){
     var h = d.getHours(), m = d.getMinutes(), ap = h < 12 ? 'ص' : 'م', hh = h % 12;
     if (hh === 0) hh = 12;
@@ -351,8 +498,8 @@
     return d.getDate() + ' ' + MONTHS[d.getMonth()] + (sameYear ? '' : ' ' + d.getFullYear()) + '، ' + clock(d);
   }
   function logsToday(med){
-    var k = dayKey(new Date());
-    return med.logs.filter(function(l){ return dayKey(new Date(l.ts)) === k; })
+    var st = dayStartMs();
+    return med.logs.filter(function(l){ return l.ts >= st; })
                    .sort(function(a, b){ return b.ts - a.ts; });
   }
   function lastLabel(ts){
@@ -457,7 +604,7 @@
     var sum = $('#summary');
     sum.textContent = '';
     var top = el('div', 'sum-top');
-    top.appendChild(el('span', 'sum-title', 'النهاردة'));
+    top.appendChild(el('span', 'sum-title', dayTitle()));
     top.appendChild(el('span', 'sum-date', state.meds.length ? pl(state.meds.length, MEDS) : ''));
     sum.appendChild(top);
 
@@ -482,6 +629,22 @@
       note.textContent = 'فاضل ' + pl(total - taken, DOSE) + ' النهاردة';
     }
     sum.appendChild(note);
+
+    /* اليوم بإيده: هو اللي بيقفله */
+    var since = el('div', 'day-since', daySinceText());
+    since.id = 'daySince';
+    sum.appendChild(since);
+
+    var acts = el('div', 'day-acts');
+    var nb = el('button', 'daybtn new', 'يوم جديد');
+    nb.id = 'newDayBtn';
+    acts.appendChild(nb);
+    if (state.dayHistory.length) {
+      var hb = el('button', 'daybtn', 'الأيام المقفولة (' + state.dayHistory.length + ')');
+      hb.id = 'dayHistBtn';
+      acts.appendChild(hb);
+    }
+    sum.appendChild(acts);
 
     /* ناقص النهاردة */
     var missSec = $('#missingSection');
@@ -823,6 +986,12 @@
       return;
     }
 
+    var nb2 = t.closest ? t.closest('#newDayBtn') : null;
+    if (nb2) { closeDay(); return; }
+
+    var hb2 = t.closest ? t.closest('#dayHistBtn') : null;
+    if (hb2) { openDayHistory(); return; }
+
     var rs = t.closest ? t.closest('[data-restore]') : null;
     if (rs) {
       var rid = rs.getAttribute('data-restore');
@@ -917,11 +1086,14 @@
     });
   }
 
-  /* تحديث تلقائي عند تغيّر اليوم أو الرجوع للتطبيق */
+  /* مفيش تصفير تلقائي. tick بيعيد الرسم عشان التاريخ في الهيدر ومدة فتح اليوم
+     يفضلوا صح، لكن اليوم نفسه ما بيتغيرش غير لما يدوس «يوم جديد». */
   var lastDay = dayKey(new Date());
   function tick(){
     var k = dayKey(new Date());
-    if (k !== lastDay) { lastDay = k; render(); }
+    if (k !== lastDay) { lastDay = k; render(); return; }
+    var since = document.getElementById('daySince');
+    if (since) since.textContent = daySinceText();
   }
   setInterval(tick, 60000);
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) { tick(); render(); } });
