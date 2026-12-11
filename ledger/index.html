@@ -126,6 +126,14 @@
   .key:active{background:var(--accent-soft)}
   .key.del{background:#fdeceb;border-color:#f3cdc9;color:var(--danger);font-size:22px}
 
+  .irow{display:flex;align-items:center;gap:8px;background:#f8fbfc;border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin-bottom:6px}
+  .irow .iname{flex:1;min-width:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .irow .itype{
+    flex:none;min-height:40px;padding:0 12px;border-radius:11px;border:1.5px solid var(--line);
+    background:#fff;color:var(--muted);font:inherit;font-size:14px;font-weight:800;cursor:pointer;
+  }
+  .irow .itype.in{background:var(--accent);border-color:var(--accent);color:#fff}
+  .irow .idel{flex:none;width:40px;height:40px;border-radius:11px;border:0;background:#fdeceb;color:var(--danger);font-size:15px;font-weight:800;cursor:pointer}
   .dayrow{
     display:flex;align-items:center;gap:10px;width:100%;background:#f8fbfc;border:1px solid var(--line);
     border-radius:13px;padding:0 12px;min-height:60px;font:inherit;color:inherit;cursor:pointer;margin-bottom:8px;text-align:right;
@@ -222,13 +230,31 @@
   var KEY = 'ledger.v1';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاتنين','الثلاثا','الأربعا','الخميس','الجمعة','السبت'];
+  /* أسماء البنود اللي بعتها. النوع دلوقتي كله «خارج» لحد ما يتحدد،
+     وأي بند بيتقلب لـ«داخل» من الإعدادات بدوسة، أو بتغيير السطر ده. */
+  var ITEM_NAMES = ['تحصيل برايم','تحصيل فارماكير','جمعية','فودافون','انستاباي','مواصلات','فيزا','تحصيل الفايد','تحصيل ميرا','تحصيل عابدين','ديرماكتف','سلفة أحمد علاء','تحصيل نيوفارما','مشتريات عادل الدكتور','د/ نصر سحب','د/ نصر توريد','سلفة مصطفى','سلفة حسين','سلفة نجلاء','تحصيل فارما أوفرسيز','تحصيل ميرا تجميل','تحصيل ميرا أدوية','سلفة باسم','سلفة محمود','سلفة منار','أكياس','شحن نت','شحن كهرباء','فاتورة مياه','تحصيل ابن سينا','أدوات نضافة','مستورد','وارد من السيوف'];
+  var IN_ITEMS = [];   /* كل البنود مصاريف بتتخصم. لو احتاج بند يبقى «داخل» يوم، حط اسمه هنا بس */
+  function defaultItems(){
+    return ITEM_NAMES.map(function(n){ return { name: n, type: IN_ITEMS.indexOf(n) >= 0 ? 'in' : 'out' }; });
+  }
   var state = {
     v: 1,
     shiftNames: ['شيفت 1', 'شيفت 2', 'شيفت 3'],
-    items: ['بوفيه', 'نظافة', 'مواصلات', 'كهربا', 'مصاريف متنوعة'],
+    items: defaultItems(),
     current: '',
     days: {}
   };
+  function normItem(x){
+    if (typeof x === 'string') return { name: x.slice(0, 40), type: IN_ITEMS.indexOf(x) >= 0 ? 'in' : 'out' };
+    if (x && typeof x === 'object' && x.name) {
+      return { name: String(x.name).slice(0, 40), type: x.type === 'in' ? 'in' : 'out' };
+    }
+    return null;
+  }
+  function typeOf(name){
+    for (var i = 0; i < state.items.length; i++) if (state.items[i].name === name) return state.items[i].type;
+    return 'out';
+  }
   var pad = { mode: null, value: '', shift: 0, expId: null, item: '' };
 
   function $(s){ return document.querySelector(s); }
@@ -271,7 +297,7 @@
       var p = JSON.parse(raw);
       if (!p || typeof p !== 'object') return;
       state.shiftNames = Array.isArray(p.shiftNames) && p.shiftNames.length === 3 ? p.shiftNames.map(function(x){ return String(x || '').slice(0, 20); }) : state.shiftNames;
-      state.items = Array.isArray(p.items) && p.items.length ? p.items.map(function(x){ return String(x || '').slice(0, 40); }).filter(Boolean) : state.items;
+      state.items = Array.isArray(p.items) && p.items.length ? p.items.map(normItem).filter(Boolean) : state.items;
       state.days = {};
       if (p.days && typeof p.days === 'object') {
         Object.keys(p.days).forEach(function(k){ state.days[k] = normDay(p.days[k], k); });
@@ -290,9 +316,13 @@
   }
   function totals(d){
     var shifts = (d.shifts || []).reduce(function(a, b){ return a + b; }, 0);
-    var exp = (d.expenses || []).reduce(function(a, e){ return a + e.amount; }, 0);
+    var exp = 0, inc = 0;
+    (d.expenses || []).forEach(function(e){
+      if (typeOf(e.item) === 'in') inc += e.amount;
+      else exp += e.amount;
+    });
     var left = (d.start || 0) + (d.extra || 0);
-    return { shifts: shifts, exp: exp, left: left, net: left + shifts - exp };
+    return { shifts: shifts, exp: exp, inc: inc, left: left, net: left + shifts + inc - exp };
   }
 
   /* ---------- الرسم ---------- */
@@ -342,7 +372,8 @@
         var row = el('button', 'mrow');
         row.setAttribute('data-edit-exp', e.id);
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
-        row.appendChild(el('b', null, num(e.amount)));
+        var isIn = typeOf(e.item) === 'in';
+        row.appendChild(el('b', null, (isIn ? '＋ ' : '') + num(e.amount)));
         c3.appendChild(row);
       });
     }
@@ -386,7 +417,7 @@
         title = 'تعديل مصروف';
       } else {
         title = 'مصروف جديد';
-        pad.item = pad.item || (state.items[0] || '');
+        pad.item = pad.item || (state.items[0] ? state.items[0].name : '');
       }
     }
     pad.value = startVal ? String(startVal) : '';
@@ -409,8 +440,8 @@
     if (pad.mode !== 'expense') { box.hidden = true; return; }
     box.hidden = false;
     state.items.forEach(function(it){
-      var b = el('button', 'chip' + (it === pad.item ? ' on' : ''), it);
-      b.setAttribute('data-item', it);
+      var b = el('button', 'chip' + (it.name === pad.item ? ' on' : ''), it.name);
+      b.setAttribute('data-item', it.name);
       box.appendChild(b);
     });
     var nb = el('button', 'chip new', '＋ بند جديد');
@@ -500,9 +531,12 @@
     var box = $('#itemChips');
     box.textContent = '';
     state.items.forEach(function(it, i){
-      var b = el('button', 'chip', it + ' ✕');
-      b.setAttribute('data-del-item', String(i));
-      box.appendChild(b);
+      var row = el('div', 'irow');
+      row.appendChild(el('span', 'iname', it.name));
+      var del = el('button', 'idel', '✕');
+      del.setAttribute('data-del-item', String(i));
+      row.appendChild(del);
+      box.appendChild(row);
     });
   }
   function closeSettings(){
@@ -595,7 +629,7 @@
   $('#padNewItemSave').addEventListener('click', function(){
     var v = ($('#padNewItemInput').value || '').trim().slice(0, 40);
     if (!v) return;
-    if (state.items.indexOf(v) < 0) state.items.push(v);
+    if (!state.items.some(function(x){ return x.name === v; })) state.items.push({ name: v, type: 'out' });
     pad.item = v;
     $('#padNewItemInput').value = '';
     $('#padNewItem').hidden = true;
@@ -635,7 +669,7 @@
   $('#addItemBtn').addEventListener('click', function(){
     var v = ($('#newItem').value || '').trim().slice(0, 40);
     if (!v) return;
-    if (state.items.indexOf(v) < 0) state.items.push(v);
+    if (!state.items.some(function(x){ return x.name === v; })) state.items.push({ name: v, type: 'out' });
     $('#newItem').value = '';
     save(); drawItemChips();
   });
@@ -659,6 +693,7 @@
       d.expenses.forEach(function(e){ lines.push('- ' + e.item + ': ' + num(e.amount)); });
     }
     lines.push('إجمالي المصاريف: ' + num(t.exp));
+    if (t.inc) lines.push('إجمالي الداخل: ' + num(t.inc));
     lines.push('الفاضل: ' + num(t.net));
     var txt = lines.join('\n');
     if (navigator.share) { navigator.share({ text: txt }).catch(function(){}); return; }
