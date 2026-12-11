@@ -1188,11 +1188,19 @@
     sn.hidden = false;
     var btn = $('#snackUndo');
     btn.hidden = !undo;
-    btn.onclick = function(){ if (undo) undo(); hideSnack(); };
+    btn.onclick = function(ev){ if (ev) ev.stopPropagation(); if (undo) undo(); hideSnack(); };
+    /* دوسة على الشريط نفسه تقفله، وبيقفل لوحده بعد ٤ ثواني عشان ما يغطيش الدفتر */
+    sn.onclick = function(){ hideSnack(); };
     clearTimeout(snackTimer);
-    snackTimer = setTimeout(hideSnack, 6000);
+    snackTimer = setTimeout(hideSnack, undo ? 6000 : 4000);
   }
-  function hideSnack(){ $('#snack').hidden = true; }
+  function hideSnack(){
+    var sn = $('#snack');
+    if (!sn) return;
+    sn.hidden = true;
+    sn.onclick = null;
+    clearTimeout(snackTimer);
+  }
 
   function askConfirm(title, text, okLabel, onOk){
     var ov = el('div', 'overlay');
