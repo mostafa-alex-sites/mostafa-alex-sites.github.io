@@ -45,11 +45,19 @@
   }
   .brand{font-size:22px;font-weight:800}
   .brand span{color:var(--accent)}
-  .hbtn{
-    background:#fff;border:1px solid var(--line);width:46px;height:46px;border-radius:14px;
-    display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer;flex:none;
+  .startbtn{
+    background:var(--accent);border:0;color:#fff;border-radius:14px;min-height:46px;padding:0 14px;
+    display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:15px;font-weight:800;
+    cursor:pointer;flex:none;box-shadow:0 2px 0 var(--accent-d);
   }
-  .hbtn:active{background:#f2f6f8}
+  .startbtn:active{background:var(--accent-d);transform:translateY(1px);box-shadow:0 1px 0 var(--accent-d)}
+  .divider{height:1px;background:var(--line);margin:22px 0 4px}
+  .hint{font-size:14px;color:var(--muted);margin:8px 2px 0;line-height:1.6}
+  .ghostbtn{
+    width:100%;min-height:56px;margin-top:14px;border:1.5px solid var(--line);border-radius:16px;
+    background:#f7fafb;color:var(--ink);font:inherit;font-size:17px;font-weight:700;cursor:pointer;
+  }
+  .ghostbtn:active{background:#eef3f5}
   .date-line{font-size:15px;color:var(--muted);padding:0 2px 10px}
 
   .sum{
@@ -191,10 +199,11 @@
 <div class="wrap">
   <header class="top">
     <div class="brand">مهام <span>اليوم</span></div>
-    <button class="hbtn" id="settingsBtn" aria-label="إعدادات اليوم">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+    <button class="startbtn" id="startBtn">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+        <path d="M8 5v14l11-7z"/>
       </svg>
+      ابدأ اليوم
     </button>
   </header>
   <div class="date-line" id="dayLine"></div>
@@ -226,16 +235,19 @@
   </div>
 </div>
 
-<div class="overlay" id="setOverlay" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+<div class="overlay" id="startOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="startTitle">
     <div class="sheet-head">
-      <h2 id="setTitle">بداية اليوم</h2>
-      <button class="x" id="setClose" aria-label="قفل">✕</button>
+      <h2 id="startTitle">يوم جديد</h2>
+      <button class="x" id="startClose" aria-label="قفل">✕</button>
     </div>
-    <p class="confirm-text" id="setHint"></p>
-    <div class="lbl">اليوم يبدأ الساعة</div>
+    <p class="confirm-text" id="startHint"></p>
+    <button class="primary" id="startNow">ابدأ اليوم</button>
+    <div class="divider"></div>
+    <div class="lbl">اليوم بيبدأ لوحده الساعة</div>
     <select class="inp" id="startSelect"></select>
-    <button class="primary" id="setSave">احفظ</button>
+    <p class="hint" id="autoHint"></p>
+    <button class="ghostbtn" id="saveHour">احفظ التوقيت</button>
   </div>
 </div>
 
@@ -250,7 +262,7 @@
   var KEY = 'tasks.v1';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاتنين','الثلاثا','الأربعا','الخميس','الجمعة','السبت'];
-  var state = { v: 1, startHour: 13, tasks: [] };
+  var state = { v: 1, startHour: 13, manual: null, tasks: [] };
   var draft = null;
   var showDone = false;
 
@@ -275,7 +287,22 @@
     var x = dayStartDate(d, sh);
     return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate());
   }
-  function todayKey(){ return dayKeyAt(new Date(), state.startHour); }
+  function autoKey(){ return dayKeyAt(new Date(), state.startHour); }
+  function syncDay(){
+    if (state.manual && state.manual.base !== autoKey()) state.manual = null;
+  }
+  function todayKey(){
+    var a = autoKey();
+    if (state.manual && state.manual.base === a && state.manual.at) return a + '#' + state.manual.at;
+    return a;
+  }
+  function headerDate(){
+    if (state.manual && state.manual.at) {
+      var d = new Date(state.manual.at);
+      return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
+    }
+    return dayLabel(new Date(), state.startHour);
+  }
   function dayLabel(d, sh){
     var x = dayStartDate(d, sh);
     return DAYS[x.getDay()] + ' ' + x.getDate() + ' ' + MONTHS[x.getMonth()];
@@ -316,6 +343,7 @@
         state = {
           v: 1,
           startHour: Math.max(0, Math.min(23, parseInt(p.startHour, 10) || 13)),
+          manual: (p.manual && p.manual.base && p.manual.at) ? { base: String(p.manual.base), at: p.manual.at } : null,
           tasks: p.tasks.map(normTask)
         };
       }
@@ -343,8 +371,12 @@
 
   /* ---------- الرسم ---------- */
   function render(){
+    syncDay();
     var now = new Date();
-    $('#dayLine').textContent = dayLabel(now, state.startHour) + ' · اليوم بيبدأ ' + hourLabel(state.startHour);
+    var dl = headerDate();
+    if (state.manual && state.manual.at) dl += ' · بدأ ' + clock(state.manual.at);
+    else dl += ' · اليوم بيبدأ ' + hourLabel(state.startHour);
+    $('#dayLine').textContent = dl;
 
     var act = activeTasks();
     var done = doneToday();
@@ -573,8 +605,8 @@
     showSnack(wasEdit ? 'اتعدلت: ' + title : 'اتضافت: ' + title, null);
   }
 
-  /* ---------- إعدادات بداية اليوم ---------- */
-  function openSettings(){
+  /* ---------- يوم جديد + بداية اليوم ---------- */
+  function openStartSheet(){
     var sel = $('#startSelect');
     sel.textContent = '';
     for (var h = 0; h < 24; h++) {
@@ -584,13 +616,33 @@
       sel.appendChild(o);
     }
     sel.value = String(state.startHour);
-    $('#setHint').textContent = 'اليوم عندك بيبدأ الساعة ' + hourLabel(state.startHour) + '، وأي حاجة تخلصها قبل كده بتتحسب على اليوم اللي فات.';
-    $('#setOverlay').hidden = false;
+    $('#startHint').textContent = 'لو دوست «ابدأ اليوم»، القايمة ترجع للمهام اليومية، واللي خلصته النهاردة يتصفّر، وأي مهمة لسه ما خلصتهاش تتشال من القايمة.';
+    $('#autoHint').textContent = 'من غير ما تدوس حاجة، اليوم بيتجدد لوحده كل يوم الساعة ' + hourLabel(state.startHour) + '. أي حاجة تخلصها قبل كده بتتحسب على اليوم اللي فات.';
+    $('#startOverlay').hidden = false;
     document.body.style.overflow = 'hidden';
   }
-  function closeSettings(){
-    $('#setOverlay').hidden = true;
+  function closeStartSheet(){
+    $('#startOverlay').hidden = true;
     document.body.style.overflow = '';
+  }
+  function doStartDay(){
+    var prevManual = state.manual;
+    var prevTasks = state.tasks.slice();
+    state.manual = { base: autoKey(), at: Date.now() };
+    state.tasks = state.tasks.filter(function(t){ return t.repeat || everDone(t); });
+    save();
+    closeStartSheet();
+    render();
+    showSnack('بدأنا يوم جديد', function(){
+      state.manual = prevManual;
+      state.tasks = prevTasks;
+      save(); render();
+    });
+  }
+  function startDay(){
+    syncDay();
+    if (!activeTasks().length) { doStartDay(); return; }
+    askConfirm('تبدأ يوم جديد؟', 'اللي فاضل في القايمة هيتشال.', 'أيوه، ابدأ', doStartDay);
   }
 
   /* ---------- الأحداث ---------- */
@@ -631,19 +683,32 @@
   });
   $('#tName').addEventListener('keydown', function(ev){ if (ev.key === 'Enter') { ev.preventDefault(); $('#tName').blur(); } });
 
-  $('#settingsBtn').addEventListener('click', openSettings);
-  $('#setClose').addEventListener('click', closeSettings);
-  $('#setOverlay').addEventListener('click', function(ev){ if (ev.target === $('#setOverlay')) closeSettings(); });
-  $('#setSave').addEventListener('click', function(){
+  $('#startBtn').addEventListener('click', openStartSheet);
+  $('#startClose').addEventListener('click', closeStartSheet);
+  $('#startOverlay').addEventListener('click', function(ev){ if (ev.target === $('#startOverlay')) closeStartSheet(); });
+  $('#startNow').addEventListener('click', startDay);
+  $('#saveHour').addEventListener('click', function(){
     var h = parseInt($('#startSelect').value, 10);
-    if (!isNaN(h)) { state.startHour = Math.max(0, Math.min(23, h)); save(); }
-    closeSettings(); render();
+    if (!isNaN(h)) {
+      var oldKey = todayKey();
+      state.startHour = Math.max(0, Math.min(23, h));
+      state.manual = null;
+      var newKey = todayKey();
+      if (oldKey !== newKey) {
+        state.tasks.forEach(function(t){
+          if (t.log[oldKey] !== undefined) { t.log[newKey] = t.log[oldKey]; delete t.log[oldKey]; }
+        });
+      }
+      save();
+    }
+    closeStartSheet(); render();
+    showSnack('بداية اليوم بقت ' + hourLabel(state.startHour), null);
   });
 
   document.addEventListener('keydown', function(ev){
     if (ev.key === 'Escape') {
       if (!$('#overlay').hidden) closeSheet();
-      if (!$('#setOverlay').hidden) closeSettings();
+      if (!$('#startOverlay').hidden) closeStartSheet();
     }
   });
 
@@ -663,6 +728,7 @@
 
   var lastKey = todayKey();
   setInterval(function(){
+    syncDay();
     var k = todayKey();
     if (k !== lastKey) { lastKey = k; render(); }
   }, 30000);
