@@ -1,5 +1,5 @@
 /* دوايا — تخزين أوفلاين بسيط */
-var CACHE = 'dawaya-v1';
+var CACHE = 'dawaya-v2';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -18,14 +18,24 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+
+  /* الصفحة نفسها: نجيب الجديد من النت لو فيه، ولو مفيش نت نفتح النسخة المحفوظة */
+  if (e.request.mode === 'navigate') {
+    e.respondWith(
+      fetch(e.request).then(function (resp) {
+        var copy = resp.clone();
+        caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
+        return resp;
+      }).catch(function () {
+        return caches.match('./index.html');
+      })
+    );
+    return;
+  }
+
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(function (hit) {
-      if (hit) return hit;
-      return fetch(e.request).then(function (resp) {
-        var copy = resp.clone();
-        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
-        return resp;
-      }).catch(function () { return caches.match('./index.html'); });
+      return hit || fetch(e.request);
     })
   );
 });

@@ -69,54 +69,47 @@
     font-size:14px;font-weight:700;border-radius:99px;padding:1px 10px;
   }
 
-  .miss{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:var(--radius);overflow:hidden}
-  .miss-row{
-    display:flex;align-items:center;gap:12px;width:100%;text-align:right;
-    background:transparent;border:0;border-bottom:1px solid var(--warn-line);
-    padding:14px 14px;min-height:72px;font:inherit;color:inherit;cursor:pointer;
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;background:var(--warn-bg);border:1px solid var(--warn-line);
+    color:var(--warn);border-radius:99px;padding:4px 10px;font-size:15px;font-weight:700;max-width:100%;
   }
-  .miss-row:last-child{border-bottom:0}
-  .miss-row:active{background:#fdeecd}
-  .miss-l{flex:1;min-width:0}
-  .miss-l b{display:block;font-size:19px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .miss-l span{display:block;font-size:15px;color:var(--warn);margin-top:2px}
-  .miss-btn{
-    flex:none;background:var(--accent);color:#fff;font-weight:800;font-size:17px;
-    padding:14px 20px;border-radius:14px;min-width:88px;text-align:center;
-  }
+  .chip b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:170px}
+  .chip i{font-style:normal;background:#fff;border-radius:99px;padding:0 6px;font-size:13px;font-weight:800}
 
   .med{
-    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-    padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,40,54,.05);
+    display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:10px 12px;margin-bottom:10px;box-shadow:0 1px 2px rgba(16,40,54,.05);
   }
-  .med-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .med.done{border-color:#bfe3c8;background:#f7fdf9}
+  .med.over{border-color:#f0c4c0;background:#fff8f7}
+  .med-main{flex:1;min-width:0}
   .med-name{
-    background:none;border:0;padding:2px 0;margin:0;font:inherit;font-size:20px;font-weight:800;
-    color:var(--ink);text-align:right;cursor:pointer;flex:1;min-width:0;word-break:break-word;
+    display:block;width:100%;background:none;border:0;padding:2px 0;margin:0;font:inherit;
+    font-size:19px;font-weight:800;color:var(--ink);text-align:right;cursor:pointer;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .med-name:active{color:var(--accent)}
-  .tag{
-    flex:none;background:var(--accent-soft);color:var(--accent-d);font-size:14px;font-weight:700;
-    border-radius:99px;padding:3px 11px;white-space:nowrap;
-  }
-  .tag.over{background:#fde7e5;color:var(--danger)}
-  .stats{display:flex;gap:8px;margin:12px 0 14px}
-  .stat{flex:1;background:#f5f8fa;border-radius:12px;padding:8px 10px;text-align:center;min-width:0}
-  .stat b{display:block;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .stat b.small{font-size:14px}
-  .stat span{display:block;font-size:13px;color:var(--muted);margin-top:1px}
+  .med-sub{display:block;font-size:15px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .med-sub.done{color:#15803d;font-weight:700}
+  .med-sub.over{color:var(--danger);font-weight:700}
   .take{
-    width:100%;min-height:64px;border:0;border-radius:16px;background:var(--accent);color:#fff;
-    font:inherit;font-size:20px;font-weight:800;cursor:pointer;
+    flex:none;min-width:94px;min-height:60px;padding:0 14px;border:0;border-radius:14px;
+    background:var(--accent);color:#fff;font:inherit;font-size:18px;font-weight:800;cursor:pointer;
     box-shadow:0 2px 0 var(--accent-d);
   }
   .take:active{transform:translateY(1px);box-shadow:0 1px 0 var(--accent-d);background:var(--accent-d)}
-  .hist-toggle{
-    width:100%;background:none;border:0;color:var(--muted);font:inherit;font-size:15px;
-    padding:12px 4px 2px;cursor:pointer;text-align:right;
+  .sinfo{display:flex;align-items:center;gap:10px;background:var(--accent-soft);border-radius:14px;padding:10px 12px}
+  .sinfo[hidden]{display:none}
+  .sinfo-line{flex:1;min-width:0}
+  .sinfo-line b{display:block;font-size:16px;font-weight:800;color:var(--accent-d)}
+  .sinfo-line span{display:block;font-size:14px;color:var(--muted)}
+  .mini{
+    flex:none;min-height:52px;padding:0 16px;border:0;border-radius:12px;background:var(--accent);color:#fff;
+    font:inherit;font-size:17px;font-weight:800;cursor:pointer;
   }
-  .hist-toggle:active{color:var(--accent)}
-  .hist{border-top:1px solid var(--line);margin-top:6px}
+  .mini:active{background:var(--accent-d)}
+  .hist{margin-top:2px}
   .logrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #eef2f4;min-height:52px}
   .logrow:last-child{border-bottom:0}
   .logrow span{font-size:16px}
@@ -219,6 +212,8 @@
       <button class="x" id="sheetClose" aria-label="قفل">✕</button>
     </div>
 
+    <div id="sheetInfo" class="sinfo" hidden></div>
+
     <label class="lbl" for="mName">اسم الدواء</label>
     <input class="inp" id="mName" type="text" placeholder="مثال: أوجمنتين 1 جم" autocomplete="off" enterkeyhint="done">
 
@@ -231,6 +226,8 @@
 
     <div class="lbl">المواعيد</div>
     <div class="times" id="times"></div>
+
+    <div id="sheetHist"></div>
 
     <button class="primary" id="saveMed">احفظ</button>
     <button class="danger" id="delMed" hidden>امسح الدواء</button>
@@ -248,7 +245,22 @@
   var KEY = 'dawaya.v1';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاتنين','الثلاثا','الأربعا','الخميس','الجمعة','السبت'];
-  var state = { v: 1, meds: [] };
+  var state = { v: 1, seeded: false, meds: [] };
+  var SEED = [
+    { name: 'Verserc', perDay: 2 },
+    { name: 'Amocerebral', perDay: 2 },
+    { name: 'Ateozemb', perDay: 1 },
+    { name: 'Vit d', perDay: 1 },
+    { name: 'Decansit', perDay: 1 },
+    { name: 'Eucarbon', perDay: 2 },
+    { name: 'Colona', perDay: 2 },
+    { name: 'Ganaton', perDay: 2 },
+    { name: 'Downoprazol', perDay: 1 },
+    { name: 'Cobalonerv', perDay: 1 },
+    { name: 'Centrum', perDay: 1 },
+    { name: 'Apidon', perDay: 1 },
+    { name: 'Insulin', perDay: 1 }
+  ];
   var openHist = {};
   var draft = null;
 
@@ -268,7 +280,7 @@
       if (!raw) return;
       var p = JSON.parse(raw);
       if (p && Array.isArray(p.meds)) {
-        state = { v: 1, meds: p.meds.map(function(m){
+        state = { v: 1, seeded: !!p.seeded, meds: p.meds.map(function(m){
           return {
             id: m.id || uid(),
             name: String(m.name || '').slice(0, 80),
@@ -282,6 +294,16 @@
   }
   function save(){
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function init(){
+    load();
+    if (!state.seeded) {
+      state.meds = SEED.map(function(s){
+        return { id: uid(), name: s.name, perDay: s.perDay, times: defaultTimes(s.perDay), logs: [] };
+      });
+      state.seeded = true;
+      save();
+    }
   }
 
   function dayKey(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -308,6 +330,11 @@
     return med.logs.filter(function(l){ return dayKey(new Date(l.ts)) === k; })
                    .sort(function(a, b){ return b.ts - a.ts; });
   }
+  function lastLabel(ts){
+    var d = new Date(ts), k = dayKey(d), t = dayKey(new Date());
+    if (k === t) return clock(d);
+    return d.getDate() + '/' + (d.getMonth() + 1) + ' · ' + clock(d);
+  }
   function medById(id){
     for (var i = 0; i < state.meds.length; i++) if (state.meds[i].id === id) return state.meds[i];
     return null;
@@ -325,7 +352,7 @@
 
   function defaultTimes(n){
     if (n <= 1) return ['09:00'];
-    var start = 8 * 60, end = 22 * 60, step = (end - start) / (n - 1), out = [];
+    var start = 8 * 60, end = 20 * 60, step = (end - start) / (n - 1), out = [];
     for (var i = 0; i < n; i++) {
       var t = Math.round((start + step * i) / 15) * 15;
       if (t > 23 * 60 + 45) t = 23 * 60 + 45;
@@ -401,27 +428,23 @@
     /* ناقص النهاردة */
     var missSec = $('#missingSection');
     missSec.textContent = '';
-    var missing = state.meds.filter(function(m){ return logsToday(m).length < m.perDay; });
+    var missing = state.meds.filter(function(m){ return logsToday(m).length < m.perDay; })
+      .sort(function(a, b){
+        return hm(nextDueTime(a, logsToday(a).length)) - hm(nextDueTime(b, logsToday(b).length));
+      });
     if (missing.length) {
       var h = el('h2', 'sec', 'ناقص النهاردة');
       h.appendChild(el('span', 'count', String(missing.length)));
       missSec.appendChild(h);
-      var box = el('div', 'miss');
+      var chips = el('div', 'chips');
       missing.forEach(function(m){
         var t = logsToday(m).length;
-        var row = el('button', 'miss-row');
-        row.setAttribute('data-take', m.id);
-        var left = el('div', 'miss-l');
-        left.appendChild(el('b', null, m.name));
-        var sub = 'فاضل ' + pl(m.perDay - t, DOSE);
-        var nt = nextDueTime(m, t);
-        if (nt) sub += ' · الجاية ' + clockHM(nt);
-        left.appendChild(el('span', null, sub));
-        row.appendChild(left);
-        row.appendChild(el('span', 'miss-btn', 'خدت'));
-        box.appendChild(row);
+        var chip = el('span', 'chip');
+        chip.appendChild(el('b', null, m.name));
+        chip.appendChild(el('i', null, String(m.perDay - t)));
+        chips.appendChild(chip);
       });
-      missSec.appendChild(box);
+      missSec.appendChild(chips);
     }
 
     /* كل الأدوية */
@@ -444,68 +467,26 @@
 
     sec.appendChild(el('h2', 'sec', 'أدويتك'));
     state.meds.forEach(function(m){
-      var today = logsToday(m);
-      var card = el('div', 'med');
+      var todayCount = logsToday(m).length;
+      var all = m.logs.slice().sort(function(a, b){ return b.ts - a.ts; });
+      var stateCls = todayCount > m.perDay ? ' over' : (todayCount >= m.perDay ? ' done' : '');
+      var card = el('div', 'med' + stateCls);
 
-      var head = el('div', 'med-head');
+      var main = el('div', 'med-main');
       var nm = el('button', 'med-name', m.name);
       nm.setAttribute('data-edit', m.id);
-      head.appendChild(nm);
-      var tag = el('span', 'tag' + (today.length > m.perDay ? ' over' : ''),
-        pl(m.perDay, TIMES) + ' في اليوم');
-      head.appendChild(tag);
-      card.appendChild(head);
+      main.appendChild(nm);
 
-      var stats = el('div', 'stats');
-      function stat(val, lbl, small){
-        var s = el('div', 'stat');
-        s.appendChild(el('b', small ? 'small' : null, val));
-        s.appendChild(el('span', null, lbl));
-        return s;
-      }
-      var allLogs = m.logs.slice().sort(function(a, b){ return b.ts - a.ts; });
-      var lastTxt = '—', lastSmall = false;
-      if (allLogs.length) {
-        var ld = new Date(allLogs[0].ts);
-        var lk = dayKey(ld), tk = dayKey(new Date());
-        if (lk === tk) {
-          lastTxt = clock(ld);
-        } else {
-          lastTxt = ld.getDate() + '/' + (ld.getMonth() + 1) + ' · ' + clock(ld);
-          lastSmall = true;
-        }
-      }
-      stats.appendChild(stat(String(today.length), 'خدت النهاردة'));
-      stats.appendChild(stat(String(m.perDay), 'المطلوب'));
-      stats.appendChild(stat(lastTxt, 'آخر جرعة', lastSmall));
-      card.appendChild(stats);
+      var subTxt;
+      if (todayCount > m.perDay) subTxt = 'خدت ' + todayCount + ' من ' + m.perDay + ' · زيادة';
+      else if (todayCount === m.perDay) subTxt = 'خدت ' + todayCount + ' من ' + m.perDay + ' · خلص النهاردة ✓';
+      else subTxt = 'خدت ' + todayCount + ' من ' + m.perDay + (all.length ? ' · آخر جرعة ' + lastLabel(all[0].ts) : ' · لسه مخدتش');
+      main.appendChild(el('span', 'med-sub' + stateCls, subTxt));
+      card.appendChild(main);
 
-      var take = el('button', 'take', 'خدت دلوقتي');
+      var take = el('button', 'take', 'خدت');
       take.setAttribute('data-take', m.id);
       card.appendChild(take);
-
-      var logs = m.logs.slice().sort(function(a, b){ return b.ts - a.ts; });
-      var ht = el('button', 'hist-toggle', (openHist[m.id] ? 'اقفل السجل' : 'السجل (' + logs.length + ')'));
-      ht.setAttribute('data-hist', m.id);
-      card.appendChild(ht);
-
-      if (openHist[m.id]) {
-        var hist = el('div', 'hist');
-        if (!logs.length) {
-          hist.appendChild(el('div', 'logrow', 'لسه مفيش جرعات مسجلة.'));
-        } else {
-          logs.slice(0, 60).forEach(function(l){
-            var row = el('div', 'logrow');
-            row.appendChild(el('span', null, logStamp(l.ts)));
-            var del = el('button', 'del', '✕');
-            del.setAttribute('data-dellog', m.id + '|' + l.id);
-            del.setAttribute('aria-label', 'امسح الجرعة دي');
-            row.appendChild(del);
-            hist.appendChild(row);
-          });
-        }
-        card.appendChild(hist);
-      }
 
       sec.appendChild(card);
     });
@@ -545,7 +526,9 @@
       med.logs = med.logs.filter(function(l){ return l.id !== log.id; });
       save();
       render();
+      if (!$('#overlay').hidden) fillSheetInfo(id);
     });
+    if (!$('#overlay').hidden) fillSheetInfo(id);
   }
 
   /* ---------- الشيت ---------- */
@@ -562,6 +545,7 @@
     $('#perDayNum').textContent = String(draft.perDay);
     $('#delMed').hidden = !med;
     drawTimes();
+    fillSheetInfo(med ? med.id : null);
     $('#overlay').hidden = false;
     document.body.style.overflow = 'hidden';
     if (!med) setTimeout(function(){ try { $('#mName').focus(); } catch (e) {} }, 120);
@@ -570,6 +554,42 @@
     $('#overlay').hidden = true;
     document.body.style.overflow = '';
     draft = null;
+  }
+  function fillSheetInfo(id){
+    var info = $('#sheetInfo'), hist = $('#sheetHist');
+    info.textContent = '';
+    hist.textContent = '';
+    var med = id ? medById(id) : null;
+    info.hidden = !med;
+    if (!med) return;
+
+    var t = logsToday(med).length;
+    var line = el('div', 'sinfo-line');
+    line.appendChild(el('b', null, 'خدت النهاردة ' + t + ' من ' + med.perDay));
+    var nt = nextDueTime(med, t);
+    line.appendChild(el('span', null, t < med.perDay ? (nt ? 'الجاية ' + clockHM(nt) : '') : 'خلص جرعات النهاردة ✓'));
+    info.appendChild(line);
+    var btn = el('button', 'mini', 'خدت دلوقتي');
+    btn.setAttribute('data-take', med.id);
+    info.appendChild(btn);
+
+    var logs = med.logs.slice().sort(function(a, b){ return b.ts - a.ts; });
+    hist.appendChild(el('div', 'lbl', 'السجل (' + logs.length + ')'));
+    var box = el('div', 'hist');
+    if (!logs.length) {
+      box.appendChild(el('div', 'logrow', 'لسه مفيش جرعات مسجلة.'));
+    } else {
+      logs.slice(0, 120).forEach(function(l){
+        var row = el('div', 'logrow');
+        row.appendChild(el('span', null, logStamp(l.ts)));
+        var del = el('button', 'del', '✕');
+        del.setAttribute('data-dellog', med.id + '|' + l.id);
+        del.setAttribute('aria-label', 'امسح الجرعة دي');
+        row.appendChild(del);
+        box.appendChild(row);
+      });
+    }
+    hist.appendChild(box);
   }
   function drawTimes(){
     var box = $('#times');
@@ -601,6 +621,7 @@
       while (draft.times.length < n) {
         draft.times.push(nextTimeSlot(draft.times));
       }
+      draft.times.sort();
     }
     draft.times = draft.times.slice(0, n);
     $('#perDayNum').textContent = String(n);
@@ -654,6 +675,7 @@
         var removed = med.logs.filter(function(l){ return l.id === parts[1]; })[0];
         med.logs = med.logs.filter(function(l){ return l.id !== parts[1]; });
         save(); render();
+        if (!$('#overlay').hidden) fillSheetInfo(parts[0]);
         if (removed) {
           showSnack('مسحنا الجرعة', function(){
             med.logs.push(removed); save(); render();
@@ -687,7 +709,7 @@
     if (ev.key === 'Escape' && !$('#overlay').hidden) closeSheet();
   });
 
-  load();
+  init();
   render();
 
   if ('serviceWorker' in navigator) {
