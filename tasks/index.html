@@ -292,10 +292,7 @@
     return a;
   }
   function headerDate(){
-    if (state.manual && state.manual.at) {
-      var d = new Date(state.manual.at);
-      return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
-    }
+    /* التاريخ دايمًا بيتبع حدود بداية اليوم (1 الضهر افتراضيًا)، حتى بعد «ابدأ اليوم» */
     return dayLabel(new Date(), state.startHour);
   }
   function dayLabel(d, sh){
