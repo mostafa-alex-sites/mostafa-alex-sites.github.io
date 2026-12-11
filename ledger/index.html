@@ -72,6 +72,7 @@
   .net span{display:block;font-size:13px;color:rgba(255,255,255,.72);font-weight:700}
   .net b{display:block;font-size:26px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .net b.neg{color:#ff9b93}
+  .net .gam{display:block;font-size:13px;font-weight:700;color:rgba(255,255,255,.72);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .addbtn{
     flex:none;min-height:56px;padding:0 16px;border:0;border-radius:14px;background:var(--accent);color:#fff;
     font:inherit;font-size:17px;font-weight:800;cursor:pointer;
@@ -193,6 +194,7 @@
     <div class="net">
       <span>الفاضل</span>
       <b id="netVal">0</b>
+      <span class="gam" id="gamVal">جمعية النهاردة: 0</span>
     </div>
     <button class="addbtn" id="addExp">＋ مصروف</button>
   </div>
@@ -339,6 +341,9 @@
     state.current = k;
     return state.days[k];
   }
+  function gam3eya(d){
+    return (d.expenses || []).reduce(function(a, e){ return e.item === 'جمعية' ? a + e.amount : a; }, 0);
+  }
   function totals(d){
     var shifts = (d.shifts || []).reduce(function(a, b){ return a + b; }, 0);
     var exp = (d.expenses || []).reduce(function(a, e){ return a + e.amount; }, 0);
@@ -437,6 +442,7 @@
     var nv = $('#netVal');
     nv.textContent = num(t.net);
     nv.className = t.net < 0 ? 'neg' : '';
+    $('#gamVal').textContent = 'جمعية النهاردة: ' + num(gam3eya(d));
   }
 
   function moneyRow(label, value, kind, idx){
@@ -578,12 +584,20 @@
       row.setAttribute('data-open-day', k);
       var left = el('div', 'dl');
       left.appendChild(el('b', null, dayLabel(k)));
-      left.appendChild(el('span', null, 'شيفتات ' + num(tt.shifts) + ' · مصاريف ' + num(tt.exp)));
+      var g = gam3eya(dd);
+      left.appendChild(el('span', null, 'شيفتات ' + num(tt.shifts) + ' · مصاريف ' + num(tt.exp) + (g ? ' · جمعية ' + num(g) : '')));
       row.appendChild(left);
       var n = el('span', 'dn' + (tt.net < 0 ? ' neg' : ''), num(tt.net));
       row.appendChild(n);
       list.appendChild(row);
     });
+    if (keys.length) {
+      var totalG = keys.reduce(function(a, k){ return a + gam3eya(state.days[k]); }, 0);
+      var foot = el('div', 'mrow total');
+      foot.appendChild(el('span', null, 'إجمالي الجمعية على كل الأيام'));
+      foot.appendChild(el('b', null, num(totalG)));
+      list.appendChild(foot);
+    }
     $('#daysOverlay').hidden = false;
     document.body.style.overflow = 'hidden';
   }
@@ -804,6 +818,7 @@
       d.expenses.forEach(function(e){ lines.push('- ' + e.item + ': ' + num(e.amount)); });
     }
     lines.push('إجمالي المصاريف: ' + num(t.exp));
+    if (gam3eya(d)) lines.push('جمعية النهاردة: ' + num(gam3eya(d)));
     lines.push('الفاضل: ' + num(t.net));
     var txt = lines.join('\n');
     if (navigator.share) { navigator.share({ text: txt }).catch(function(){}); return; }
