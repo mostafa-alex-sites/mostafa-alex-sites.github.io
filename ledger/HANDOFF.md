@@ -36,7 +36,9 @@ One user, on his own phone (installed APK or the home-screen link). No server, n
 
 ## Building the APK
 - Needs the Android SDK, a JDK, and the signing key.
-- Signing key: `dawaya.jks`, alias `dawaya`, certificate SHA-256 `F4:28:4A:42:09:EB:23:C2:62:C7:AC:32:91:49:3F:DB:CF:1D:54:D6:00:76:7D:E4:2B:E1:FB:42:8B:E5:FE:AF`. Keep this key safe: without it a new APK will not install over the installed one, and the user would have to uninstall and lose his data. The password is held in the user's vault, never in this repo.
+- Signing key: `dawaya.jks`, alias `dawaya`, certificate SHA-256 `F4:28:4A:42:09:EB:23:C2:62:C7:AC:32:91:49:3F:DB:CF:1D:54:D6:00:76:7D:E4:2B:E1:FB:42:8B:E5:FE:AF`.
+- Where the key is kept: the user's own Google Drive, in a private folder named `Ledger app signing key` (owner-only, not shared). The keystore password is in his vault. Neither the key nor its password belongs in this repo.
+- Keep that key: without it a new APK will not install over the installed one, and the user would have to uninstall and lose his ledger data.
 - Bump `versionCode` and `versionName` in `AndroidManifest.xml` and `CACHE` in `sw.js` on every release, copy `index.html` and `sw.js` into `assets/www/`, build, then confirm the packaged `assets/www/index.html` md5 matches the repo file.
 
 ## Before shipping a change
