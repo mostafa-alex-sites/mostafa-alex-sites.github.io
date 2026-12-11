@@ -122,6 +122,11 @@
   .padsheet .primary{margin-top:0;min-height:58px}
   .padsheet .ghost{margin-top:0;min-height:50px}
   #padSearch{min-height:48px;font-size:17px}
+  .quick{
+    flex:none;min-height:46px;border:1.5px solid var(--accent);border-radius:12px;background:var(--accent-soft);
+    color:var(--accent-d);font:inherit;font-size:16px;font-weight:800;cursor:pointer;
+  }
+  .quick:active{background:#d3ebe8}
   .padsheet .items .chip{font-size:14px;padding:8px 12px}
   .padval{
     flex:none;background:#f2f7f8;border:1.5px solid var(--line);border-radius:16px;text-align:center;
@@ -210,6 +215,10 @@
     </div>
     <div id="padSearchWrap" hidden style="flex:none">
       <input class="inp" id="padSearch" placeholder="دوّر على بند…" autocomplete="off">
+    </div>
+    <button class="quick" id="quickGam" hidden>جمعية 1,000</button>
+    <div id="padIncomeQuick" hidden style="flex:none;display:flex;gap:6px">
+      <button class="chip" data-inc-quick="جمعية">جمعية</button>
     </div>
     <div id="padCurrent" class="padcur" hidden></div>
     <div id="padItems" class="items" hidden></div>
@@ -364,7 +373,10 @@
     return state.days[k];
   }
   function gam3eya(d){
-    return (d.expenses || []).reduce(function(a, e){ return e.item === 'جمعية' ? a + e.amount : a; }, 0);
+    /* صافي اليوم: جمعية كمصروف (بتتحوش) ناقص جمعية كإيراد (استلاف منها) */
+    var out = (d.expenses || []).reduce(function(a, e){ return e.item === 'جمعية' ? a + e.amount : a; }, 0);
+    var inn = (d.income || []).reduce(function(a, e){ return e.item === 'جمعية' ? a + e.amount : a; }, 0);
+    return out - inn;
   }
   function gamTotal(){
     var t = 0;
@@ -516,6 +528,8 @@
     $('#padTitle').textContent = title;
     $('#padDelete').hidden = !((mode === 'expense' && pad.expId) || (mode === 'income' && pad.incId));
     $('#padIncomeName').hidden = (mode !== 'income');
+    $('#padIncomeQuick').hidden = (mode !== 'income');
+    $('#quickGam').hidden = (mode !== 'expense');
     $('#padSearch').value = '';
     renderPadItems();
     drawPadValue();
@@ -613,7 +627,7 @@
       var left = el('div', 'dl');
       left.appendChild(el('b', null, dayLabel(k)));
       var g = gam3eya(dd);
-      left.appendChild(el('span', null, 'شيفتات ' + num(tt.shifts) + ' · مصاريف ' + num(tt.exp) + (g ? ' · جمعية ' + num(g) : '')));
+      left.appendChild(el('span', null, 'شيفتات ' + num(tt.shifts) + ' · مصاريف ' + num(tt.exp) + (g ? ' · جمعية ' + (g > 0 ? '+' : '−') + num(Math.abs(g)) : '')));
       row.appendChild(left);
       var n = el('span', 'dn' + (tt.net < 0 ? ' neg' : ''), num(tt.net));
       row.appendChild(n);
@@ -622,7 +636,7 @@
     if (keys.length) {
       var totalG = keys.reduce(function(a, k){ return a + gam3eya(state.days[k]); }, 0);
       var foot = el('div', 'mrow total');
-      foot.appendChild(el('span', null, 'إجمالي الجمعية على كل الأيام'));
+      foot.appendChild(el('span', null, 'إجمالي حركة الجمعية على كل الأيام'));
       foot.appendChild(el('b', null, num(totalG)));
       list.appendChild(foot);
     }
@@ -746,6 +760,9 @@
       return;
     }
 
+    var iq = t.closest ? t.closest('[data-inc-quick]') : null;
+    if (iq) { $('#padIncomeInput').value = iq.getAttribute('data-inc-quick'); pad.item = iq.getAttribute('data-inc-quick'); return; }
+
     var nn = t.closest ? t.closest('[data-newitem-name]') : null;
     if (nn) {
       var nm = nn.getAttribute('data-newitem-name').trim().slice(0, 40);
@@ -783,6 +800,15 @@
   });
 
   $('#padSearch').addEventListener('input', function(){ renderPadItems(); });
+
+  $('#quickGam').addEventListener('click', function(){
+    if (pad.mode !== 'expense') return;
+    pad.item = 'جمعية';
+    pad.value = '1000';
+    $('#padSearch').value = '';
+    renderPadItems();
+    drawPadValue();
+  });
 
   $('#padClose').addEventListener('click', closePad);
   $('#padOverlay').addEventListener('click', function(ev){ if (ev.target === $('#padOverlay')) closePad(); });
