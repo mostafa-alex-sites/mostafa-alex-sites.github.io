@@ -232,6 +232,30 @@
   .snack p{margin:0;font-size:16px;flex:1}
   .snack button{background:rgba(255,255,255,.14);border:0;color:#fff;font:inherit;font-size:16px;font-weight:800;padding:12px 16px;border-radius:12px;cursor:pointer}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  /* ===== قسم الحضور (مستقل عن الدفتر) ===== */
+  .att-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:12px;box-shadow:0 1px 2px rgba(16,40,54,.05)}
+  .att-head{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 8px}
+  .att-head b{font-size:15px;font-weight:800;color:var(--muted)}
+  .att-now{background:var(--accent-soft);border:1px solid #bfe0dc;border-radius:14px;padding:10px 12px}
+  .att-now .an-name{font-size:18px;font-weight:800;color:var(--accent-d)}
+  .att-now .an-sub{font-size:14px;color:var(--muted);margin-top:2px}
+  .att-in{width:100%;min-height:56px;border:0;border-radius:14px;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+  .att-in:active{background:var(--accent-d)}
+  .att-out{width:100%;min-height:50px;margin-top:8px;border:1.5px solid #bfe0dc;border-radius:13px;background:#fff;color:var(--accent-d);font:inherit;font-size:16px;font-weight:800;cursor:pointer}
+  .att-row{display:flex;align-items:center;gap:8px;background:#f8fbfc;border:1px solid var(--line);border-radius:13px;padding:8px 10px;margin-top:8px}
+  .att-row .ar-l{flex:1;min-width:0}
+  .att-row .ar-l b{display:block;font-size:16px;font-weight:800}
+  .att-row .ar-l span{display:block;font-size:13px;color:var(--muted)}
+  .att-row .ar-t{font-size:13px;font-weight:800;color:var(--accent-d);flex:none}
+  .att-row .ar-open{flex:none;border:1.5px solid var(--line);border-radius:11px;background:#fff;color:var(--accent-d);font:inherit;font-size:14px;font-weight:800;cursor:pointer;padding:8px 10px}
+  .att-empty{font-size:14px;color:var(--muted);padding:8px 2px 2px}
+  .att-link{display:flex;align-items:center;gap:8px;background:#eef4f6;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:8px;font-size:14px;font-weight:800;color:var(--accent-d)}
+  .att-link span{flex:1}
+  .att-link button{border:0;background:transparent;color:var(--danger);font:inherit;font-size:13px;font-weight:800;cursor:pointer;padding:4px}
+  .attsheet .shifts{display:flex;flex-direction:column;gap:8px}
+  .attsheet .shiftbtn{min-height:58px;border:1.5px solid var(--line);border-radius:14px;background:#f8fbfc;font:inherit;font-size:17px;font-weight:800;color:var(--ink);cursor:pointer}
+  .attsheet .shiftbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mrow .shb{flex:none;font-size:12px;font-weight:800;color:var(--accent-d);background:var(--accent-soft);border-radius:8px;padding:2px 6px;margin-inline-start:4px}
 </style>
 </head>
 <body>
@@ -245,6 +269,7 @@
   </header>
   <div class="date-line" id="dayLine"></div>
 
+  <section id="attCard"></section>
   <section id="startCard"></section>
   <section id="incCard"></section>
   <section id="shiftCard"></section>
@@ -322,6 +347,18 @@
     <div class="lbl">مشاركة اليوم</div>
     <button class="ghost" id="shareBtn">ابعت ملخص اليوم</button>
     <button class="primary" id="setSave">احفظ</button>
+  </div>
+</div>
+
+<!-- الحضور: تسجيل حضور / خروج -->
+<div class="overlay" id="attOverlay" hidden>
+  <div class="sheet attsheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><h2 id="attTitle">تسجيل حضور</h2><div class="headbtns"><button class="back" data-back>→ رجوع</button><button class="x" id="attClose" aria-label="قفل">✕</button></div></div>
+    <div class="lbl" id="attShiftLbl">الشيفت</div>
+    <div class="shifts" id="attShifts"></div>
+    <div class="padtime" style="margin-top:10px"><span>الوقت</span><input type="time" id="attTime" step="60"></div>
+    <button class="primary" id="attSave">سجّل الحضور</button>
+    <button class="ghost" id="attDelete" hidden>امسح الشيفت</button>
   </div>
 </div>
 
@@ -403,6 +440,7 @@
     if (id === 'padOverlay') closePad();
     else if (id === 'daysOverlay') closeDays();
     else if (id === 'movOverlay') closeMov();
+    else if (id === 'attOverlay') closeAttSheet();
     else if (id === 'setOverlay') closeSettings();
   }
 
@@ -492,7 +530,9 @@
     if (!d) return out;
     out.start = Math.max(0, Math.round(Number(d.start) || 0));
     out.income = Array.isArray(d.income) ? d.income.filter(function(e){ return e && typeof e === 'object'; }).map(function(e){
-      return { id: e.id || uid(), item: String(e.item || '').slice(0, 40), amount: Math.max(0, Math.round(Number(e.amount) || 0)), ts: Number(e.ts) || Date.now() };
+      var o = { id: e.id || uid(), item: String(e.item || '').slice(0, 40), amount: Math.max(0, Math.round(Number(e.amount) || 0)), ts: Number(e.ts) || Date.now() };
+      if (e.sh === 0 || e.sh) o.sh = Math.max(0, Math.min(2, parseInt(e.sh, 10) || 0));
+      return o;
     }) : [];
     if (!out.income.length && Math.round(Number(d.extra) || 0) > 0) {
       out.income = [{ id: uid(), item: 'زيادة', amount: Math.round(Number(d.extra)), ts: Date.now() }];
@@ -502,7 +542,9 @@
       return Math.max(0, Math.round(Number(v) || 0));
     });
     out.expenses = Array.isArray(d.expenses) ? d.expenses.filter(function(e){ return e && typeof e === 'object'; }).map(function(e){
-      return { id: e.id || uid(), item: String(e.item || '').slice(0, 40), amount: Math.max(0, Math.round(Number(e.amount) || 0)), ts: Number(e.ts) || Date.now() };
+      var o = { id: e.id || uid(), item: String(e.item || '').slice(0, 40), amount: Math.max(0, Math.round(Number(e.amount) || 0)), ts: Number(e.ts) || Date.now() };
+      if (e.sh === 0 || e.sh) o.sh = Math.max(0, Math.min(2, parseInt(e.sh, 10) || 0));
+      return o;
     }) : [];
     return out;
   }
@@ -522,6 +564,7 @@
       }
       state.current = p.current && state.days[p.current] ? p.current : '';
     } catch (e) {}
+    attNorm();
   }
   function save(){
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
@@ -549,6 +592,171 @@
     var inc = (d.income || []).reduce(function(a, e){ return a + e.amount; }, 0);
     var left = (d.start || 0) + inc;
     return { shifts: shifts, exp: exp, inc: inc, left: left, net: left + shifts - exp };
+  }
+
+  /* ================= قسم الحضور =================
+     حضور وانصراف الشيفتات. بياناته كلها في state.attendance، ومفيش فيه أي رقم فلوس.
+     عشان تطلع منه نسخة «حضور بس» (للبيع): خد ستايل .att* + section#attCard
+     + overlay#attOverlay + كل الدوال اللي بتبدأ بـ att + attLink في savePad
+     + state.attendance، وامسح باقي الدفتر.
+  */
+  var att = { mode: 'in', idx: 0, id: null, dayKey: '' };
+  var attLink = null;   /* { k: 'YYYY-MM-DD', idx: n } — الدفتر مربوط بشيفت معيّن */
+  function attNorm(){
+    if (!state.attendance || typeof state.attendance !== 'object') state.attendance = { v: 1, days: {} };
+    if (!state.attendance.days || typeof state.attendance.days !== 'object') state.attendance.days = {};
+    Object.keys(state.attendance.days).forEach(function(k){
+      var d = state.attendance.days[k];
+      if (!d || typeof d !== 'object') { delete state.attendance.days[k]; return; }
+      d.date = k;
+      d.shifts = (Array.isArray(d.shifts) ? d.shifts : []).filter(function(x){ return x && typeof x === 'object'; }).map(function(x){
+        return {
+          id: x.id || uid(),
+          idx: Math.max(0, Math.min(2, parseInt(x.idx, 10) || 0)),
+          in: Number(x.in) || 0,
+          out: Number(x.out) || 0,
+          manual: !!x.manual
+        };
+      });
+    });
+  }
+  function attDay(k){
+    var key = k || state.current || todayKey();
+    if (!state.attendance.days[key]) state.attendance.days[key] = { date: key, shifts: [] };
+    return state.attendance.days[key];
+  }
+  function attOpenShift(){
+    var d = attDay();
+    for (var i = d.shifts.length - 1; i >= 0; i--) if (d.shifts[i].in && !d.shifts[i].out) return d.shifts[i];
+    return null;
+  }
+  function attHM(ms){
+    var m = Math.max(0, Math.round(ms / 60000));
+    return Math.floor(m / 60) + ':' + pad2(m % 60);
+  }
+  function attShiftName(i){ return state.shiftNames[i] || ('شيفت ' + (i + 1)); }
+  function attSpan(x){
+    if (!x.out) return 'بدأ ' + clock(x.in) + ' · لسه مفتوح';
+    return clock(x.in) + ' → ' + clock(x.out) + ' · ' + attHM(x.out - x.in);
+  }
+  function renderAtt(){
+    var box = $('#attCard');
+    if (!box) return;
+    box.textContent = '';
+    var card = el('div', 'att-card');
+    var head = el('div', 'att-head');
+    head.appendChild(el('b', null, 'الحضور'));
+    head.appendChild(el('b', null, dayLabel(day().date)));
+    card.appendChild(head);
+
+    var open = attOpenShift();
+    if (open) {
+      var now = el('div', 'att-now');
+      now.appendChild(el('div', 'an-name', 'دلوقتي: ' + attShiftName(open.idx)));
+      now.appendChild(el('div', 'an-sub', 'بدأ ' + clock(open.in) + ' · مدة ' + attHM(Date.now() - open.in)));
+      var ob = el('button', 'att-out', 'تسجيل خروج وقفل الشيفت');
+      ob.setAttribute('data-att-out', open.id);
+      now.appendChild(ob);
+      card.appendChild(now);
+    } else {
+      var ib = el('button', 'att-in', 'تسجيل حضور');
+      ib.setAttribute('data-att-in', '1');
+      card.appendChild(ib);
+      card.appendChild(el('div', 'att-empty', 'مفيش شيفت مفتوح دلوقتي.'));
+    }
+
+    if (attLink && attLink.k === day().date) {
+      var lk = el('div', 'att-link');
+      lk.appendChild(el('span', null, 'الدفتر مربوط بـ ' + attShiftName(attLink.idx)));
+      var un = el('button', null, 'إلغاء الربط');
+      un.setAttribute('data-att-unlink', '1');
+      lk.appendChild(un);
+      card.appendChild(lk);
+    }
+
+    var d = attDay();
+    if (d.shifts.length) {
+      d.shifts.slice().reverse().forEach(function(x){
+        var row = el('div', 'att-row');
+        var l = el('div', 'ar-l');
+        l.appendChild(el('b', null, attShiftName(x.idx)));
+        l.appendChild(el('span', null, attSpan(x)));
+        row.appendChild(l);
+        if (!x.out) {
+          row.appendChild(el('i', 'ar-t', 'مفتوح'));
+        } else {
+          var btn = el('button', 'ar-open', 'الدفتر');
+          btn.setAttribute('data-att-open', d.date + '|' + x.idx);
+          row.appendChild(btn);
+        }
+        card.appendChild(row);
+      });
+    }
+    box.appendChild(card);
+  }
+  function openAttSheet(mode, opts){
+    opts = opts || {};
+    att.mode = mode;
+    att.dayKey = opts.dayKey || state.current || todayKey();
+    att.id = opts.id || null;
+    var d = attDay(att.dayKey);
+    var target = null;
+    if (att.id) target = d.shifts.filter(function(x){ return x.id === att.id; })[0];
+    att.idx = target ? target.idx : (opts.idx || 0);
+    $('#attTitle').textContent = mode === 'in' ? 'تسجيل حضور' : 'تسجيل خروج';
+    $('#attShiftLbl').textContent = mode === 'in' ? 'اختار الشيفت' : 'الشيفت: ' + attShiftName(att.idx);
+    var box = $('#attShifts');
+    box.textContent = '';
+    state.shiftNames.forEach(function(n, i){
+      var b = el('button', 'shiftbtn' + (i === att.idx ? ' on' : ''), n);
+      b.setAttribute('data-att-shift', String(i));
+      box.appendChild(b);
+    });
+    var now = new Date();
+    $('#attTime').value = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    $('#attSave').textContent = mode === 'in' ? 'سجّل الحضور' : 'اقفل الشيفت';
+    $('#attDelete').hidden = !(mode === 'out' && att.id);
+    pushOverlay('attOverlay');
+  }
+  function closeAttSheet(){ popOverlay('attOverlay'); }
+  function saveAtt(){
+    var d = attDay(att.dayKey);
+    var ts = dayTsFromInput(att.dayKey, $('#attTime').value);
+    if (!ts) { showSnack('اكتب وقت صحيح', null); return; }
+    if (att.mode === 'in') {
+      var openNow = attOpenShift();
+      if (openNow) { showSnack('فيه شيفت مفتوح بالفعل: ' + attShiftName(openNow.idx), null); return; }
+      d.shifts.push({ id: uid(), idx: att.idx, in: ts, out: 0, manual: false });
+      save(); closeAttSheet(); render();
+      showSnack('اتسجل حضور ' + attShiftName(att.idx), null);
+      return;
+    }
+    var x = d.shifts.filter(function(y){ return y.id === att.id; })[0];
+    if (!x) return;
+    var outTs = ts;
+    if (outTs <= x.in) outTs += 24 * 3600 * 1000;   /* شيفت بيعدي نص الليل */
+    x.out = outTs;
+    save(); closeAttSheet(); render();
+    showSnack('اتقفل ' + attShiftName(x.idx) + ' · ' + attHM(x.out - x.in), null);
+  }
+  function openShiftLedger(k, idx){
+    state.current = k;
+    day(); save();
+    attLink = { k: k, idx: idx };
+    render();
+    openPad('shift', { shift: idx });
+    showSnack('الدفتر على ' + attShiftName(idx) + ' — سجّل تحصيل الشيفت', null);
+  }
+  function deleteAttShift(){
+    var d = attDay(att.dayKey);
+    var x = d.shifts.filter(function(y){ return y.id === att.id; })[0];
+    if (!x) return;
+    askConfirm('تمسح ' + attShiftName(x.idx) + '؟', attSpan(x), 'أيوه، امسحه', function(){
+      d.shifts = d.shifts.filter(function(y){ return y.id !== x.id; });
+      if (attLink && attLink.k === d.date && attLink.idx === x.idx) attLink = null;
+      save(); closeAttSheet(); render();
+      showSnack('اتمسح ' + attShiftName(x.idx), null);
+    });
   }
 
   /* ---------- الرسم ---------- */
@@ -582,6 +790,7 @@
         row.setAttribute('data-edit-inc', e.id);
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
         row.appendChild(el('b', null, num(e.amount)));
+        if (e.sh === 0 || e.sh) row.appendChild(el('i', 'shb', 'ش' + (e.sh + 1)));
         row.appendChild(el('i', 'chev', '‹'));
         inc0.appendChild(row);
       });
@@ -626,6 +835,7 @@
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
         var isIn = typeOf(e.item) === 'in';
         row.appendChild(el('b', null, (isIn ? '＋ ' : '') + num(e.amount)));
+        if (e.sh === 0 || e.sh) row.appendChild(el('i', 'shb', 'ش' + (e.sh + 1)));
         row.appendChild(el('i', 'chev', '‹'));
         c3.appendChild(row);
       });
@@ -645,6 +855,8 @@
     nv.className = t.net < 0 ? 'neg' : '';
     $('#gamVal').textContent = 'جمعية النهاردة: ' + num(gam3eya(d));
     $('#gamBal').textContent = 'رصيد الجمعية: ' + num((state.gamOpen || 0) + gamTotal());
+
+    renderAtt();
   }
 
   function moneyRow(label, value, kind, idx){
@@ -821,7 +1033,9 @@
         var ie2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
         if (ie2) { ie2.amount = v; ie2.item = nm; if (newTs) ie2.ts = newTs; }
       } else {
-        d.income.push({ id: uid(), item: nm, amount: v, ts: Date.now() });
+        var incNew = { id: uid(), item: nm, amount: v, ts: Date.now() };
+        if (attLink && attLink.k === pad.dayKey) incNew.sh = attLink.idx;
+        d.income.push(incNew);
       }
     }
     else if (pad.mode === 'expense') {
@@ -830,7 +1044,9 @@
         var ex = d.expenses.filter(function(e){ return e.id === pad.expId; })[0];
         if (ex) { ex.amount = v; ex.item = pad.item; if (newTs) ex.ts = newTs; }
       } else {
-        d.expenses.push({ id: uid(), item: pad.item, amount: v, ts: Date.now() });
+        var expNew = { id: uid(), item: pad.item, amount: v, ts: Date.now() };
+        if (attLink && attLink.k === pad.dayKey) expNew.sh = attLink.idx;
+        d.expenses.push(expNew);
       }
     }
     save();
@@ -855,7 +1071,13 @@
       var left = el('div', 'dl');
       left.appendChild(el('b', null, dayLabel(k)));
       var g = gam3eya(dd);
-      left.appendChild(el('span', null, 'شيفتات ' + num(tt.shifts) + ' · مصاريف ' + num(tt.exp) + (g ? ' · جمعية ' + (g > 0 ? '+' : '−') + num(Math.abs(g)) : '')));
+      var atd = state.attendance && state.attendance.days ? state.attendance.days[k] : null;
+      var atxt = '';
+      if (atd && atd.shifts && atd.shifts.length) {
+        var ams = atd.shifts.reduce(function(a, x){ return a + (x.out ? (x.out - x.in) : 0); }, 0);
+        atxt = ' · حضور ' + atd.shifts.length + ' · ' + attHM(ams);
+      }
+      left.appendChild(el('span', null, 'شيفتات ' + num(tt.shifts) + ' · مصاريف ' + num(tt.exp) + (g ? ' · جمعية ' + (g > 0 ? '+' : '−') + num(Math.abs(g)) : '') + atxt));
       row.appendChild(left);
       var n = el('span', 'dn' + (tt.net < 0 ? ' neg' : ''), num(tt.net));
       row.appendChild(n);
@@ -996,6 +1218,32 @@
     var bk = t.closest ? t.closest('[data-back]') : null;
     if (bk) { goBack(); return; }
 
+    var ai2 = t.closest ? t.closest('[data-att-in]') : null;
+    if (ai2) { openAttSheet('in', {}); return; }
+
+    var ao = t.closest ? t.closest('[data-att-out]') : null;
+    if (ao) { openAttSheet('out', { id: ao.getAttribute('data-att-out') }); return; }
+
+    var ash = t.closest ? t.closest('[data-att-shift]') : null;
+    if (ash) {
+      att.idx = parseInt(ash.getAttribute('data-att-shift'), 10) || 0;
+      Array.prototype.forEach.call(document.querySelectorAll('#attShifts .shiftbtn'), function(b, i){
+        b.classList.toggle('on', i === att.idx);
+      });
+      if (att.mode === 'out') $('#attShiftLbl').textContent = 'الشيفت: ' + attShiftName(att.idx);
+      return;
+    }
+
+    var aop = t.closest ? t.closest('[data-att-open]') : null;
+    if (aop) {
+      var ap = aop.getAttribute('data-att-open').split('|');
+      openShiftLedger(ap[0], parseInt(ap[1], 10) || 0);
+      return;
+    }
+
+    var aun = t.closest ? t.closest('[data-att-unlink]') : null;
+    if (aun) { attLink = null; render(); return; }
+
     var p = t.closest ? t.closest('[data-pad]') : null;
     if (p) {
       openPad(p.getAttribute('data-pad'), { shift: parseInt(p.getAttribute('data-idx') || '0', 10) });
@@ -1123,6 +1371,10 @@
     drawPadValue();
   });
 
+  $('#attClose').addEventListener('click', closeAttSheet);
+  $('#attOverlay').addEventListener('click', function(ev){ if (ev.target === $('#attOverlay')) closeAttSheet(); });
+  $('#attSave').addEventListener('click', saveAtt);
+  $('#attDelete').addEventListener('click', deleteAttShift);
   $('#padClose').addEventListener('click', closePad);
   $('#padOverlay').addEventListener('click', function(ev){ if (ev.target === $('#padOverlay')) closePad(); });
   $('#padSave').addEventListener('click', savePad);
@@ -1224,6 +1476,7 @@
 
   /* ---------- تشغيل ---------- */
   load();
+  attNorm();
   if (!state.current || !state.days[state.current] || state.current < todayKey()) {
     /* يوم جديد بدأ وهو مقفول: نفتح النهاردة، مش نسجل في يوم فات */
     state.current = todayKey();
