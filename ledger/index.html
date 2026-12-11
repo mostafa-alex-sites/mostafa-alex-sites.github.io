@@ -2,7 +2,7 @@
 <html lang="ar-EG" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#0f766e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -81,11 +81,11 @@
   }
   .addbtn:active{background:var(--accent-d)}
 
-  .overlay{position:fixed;inset:0;background:rgba(9,26,35,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+  .overlay{position:fixed;inset:0;background:rgba(9,26,35,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center;padding-bottom:var(--kb,0px)}
   .overlay[hidden]{display:none}
   .sheet{
     width:100%;max-width:560px;background:var(--card);border-radius:22px 22px 0 0;
-    padding:14px 14px calc(16px + env(safe-area-inset-bottom));max-height:94vh;overflow:auto;
+    padding:14px 14px calc(16px + env(safe-area-inset-bottom));max-height:calc(100% - 6px);overflow:auto;
   }
   .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
   .sheet-head h2{margin:0;font-size:20px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -131,7 +131,7 @@
   .confirm-text{margin:0 0 6px;font-size:16px;color:var(--muted);line-height:1.6}
 
   /* لوحة الأرقام */
-  .sheet.padsheet{display:flex;flex-direction:column;gap:7px;overflow-y:auto;overscroll-behavior:contain;max-height:94vh;padding-bottom:calc(18px + env(safe-area-inset-bottom) + 14px)}
+  .sheet.padsheet{display:flex;flex-direction:column;gap:7px;overflow-y:auto;overscroll-behavior:contain;max-height:calc(100% - 6px);padding-bottom:calc(18px + env(safe-area-inset-bottom) + 14px)}
   /* على الشاشات القصيرة نضغط المقاسات عشان كل حاجة تبان من غير سكرول */
   @media (max-height:760px){
     .padsheet .key{min-height:46px;font-size:20px}
@@ -152,9 +152,29 @@
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .padsheet .items{
-    flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;
+    flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;min-height:78px;
     padding:2px;-webkit-overflow-scrolling:touch;
   }
+  /* وضع الاستعراض: الكيبورد الداخلي يختفي والقايبة تاخد المساحة */
+  .padsheet.browse.exp{height:calc(100% - 6px)}
+  .padsheet.browse #padKeys{display:none}
+  .padsheet.browse #quickGam{display:none}
+  .padsheet.browse .padval{flex:none}
+  .padsheet.browse #padDelete{display:none}
+  .padsheet.browse #padItems{
+    flex:1 1 auto;min-height:150px;max-height:none!important;overflow-y:auto;padding-bottom:6px;
+    -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),transparent 100%);
+    mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),transparent 100%);
+  }
+  .padsheet.browse #padItems .chip{font-size:15px;padding:10px 14px}
+  .searchrow{display:flex;gap:8px;flex:none;align-items:stretch}
+  .searchrow .inp{flex:1;min-width:0}
+  .allbtn{
+    flex:none;padding:0 12px;border-radius:13px;border:1.5px solid var(--line);background:#f7fafb;
+    font:inherit;font-size:15px;font-weight:800;color:var(--accent-d);cursor:pointer;white-space:nowrap;
+  }
+  .allbtn:active{background:var(--accent-soft)}
+  .allbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .padsheet .key{min-height:54px;font-size:23px}
   .padsheet .primary{margin-top:0;min-height:58px}
   .padsheet .ghost{margin-top:0;min-height:50px}
@@ -250,15 +270,16 @@
     <div class="padtime" id="padTimeWrap" hidden><span>الوقت</span><input type="time" id="padTime" step="60"></div>
     <div id="padIncomeName" hidden style="flex:none">
       <input class="inp" id="padIncomeInput" placeholder="اسم الإيراد (مثلاً: تحصيل كاش)" autocomplete="off">
+      <div id="padIncomeSug" class="items" hidden style="margin-top:8px;min-height:0"></div>
     </div>
     <div id="padCurrent" class="padcur" hidden></div>
     <div id="padSearchWrap" hidden style="flex:none">
-      <input class="inp" id="padSearch" placeholder="دوّر على بند…" autocomplete="off">
+      <div class="searchrow">
+        <input class="inp" id="padSearch" placeholder="دوّر على بند…" autocomplete="off">
+        <button class="allbtn" id="padAllItems">كل البنود</button>
+      </div>
     </div>
     <button class="quick" id="quickGam" hidden>جمعية 1,000</button>
-    <div id="padIncomeQuick" hidden style="flex:none;display:flex;gap:6px">
-      <button class="chip" data-inc-quick="جمعية">جمعية</button>
-    </div>
     <div id="padItems" class="items" hidden></div>
     <div class="padval" id="padVal">0</div>
     <div class="keys" id="padKeys"></div>
@@ -417,6 +438,43 @@
   function clock(ts){ var d = new Date(ts), h = d.getHours(), m = d.getMinutes(), ap = h < 12 ? 'ص' : 'م', hh = h % 12; if (hh === 0) hh = 12; return hh + ':' + pad2(m) + ' ' + ap; }
 
   function padDay(){ return state.days[pad.dayKey] || day(); }
+  /* مطابقة عربية مرنة: تشكيل/تطويل واختلاف الهمزات مش بيفرقوا */
+  function normAr(v){
+    return String(v || '').toLowerCase()
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+      .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/[\u0624\u0626]/g, '\u0621')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function matches(name, q){
+    var k = normAr(q);
+    if (!k) return true;
+    return normAr(name).indexOf(k) >= 0;
+  }
+  function padSheet(){ return document.querySelector('.padsheet'); }
+  function inBrowse(){ var sh = padSheet(); return !!(sh && sh.classList.contains('browse')); }
+  function enterBrowse(){
+    var sh = padSheet();
+    if (!sh) return;
+    sh.classList.add('browse');
+    if (pad.mode === 'expense') sh.classList.add('exp'); else sh.classList.remove('exp');
+  }
+  function exitBrowse(){
+    var sh = padSheet();
+    if (sh) sh.classList.remove('browse', 'exp');
+    var ab = $('#padAllItems');
+    if (ab) ab.classList.remove('on');
+  }
+  /* كيبورد الموبايل: نرفع الورقة فوقه بدل ما يغطي المحتوى */
+  function syncViewport(){
+    var vv = window.visualViewport;
+    var kb = 0;
+    if (vv) kb = Math.max(0, Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0)));
+    document.documentElement.style.setProperty('--kb', kb + 'px');
+  }
   function timeInputValue(ts){
     var d = new Date(ts);
     return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
@@ -636,7 +694,8 @@
     timeWrap.hidden = !pad.ts;
     if (pad.ts) $('#padTime').value = timeInputValue(pad.ts);
     $('#padIncomeName').hidden = (mode !== 'income');
-    $('#padIncomeQuick').hidden = (mode !== 'income');
+    exitBrowse();
+    if (mode === 'income') renderIncomeSug(); else $('#padIncomeSug').hidden = true;
     $('#quickGam').hidden = (mode !== 'expense' || !!pad.expId);
     $('#padSearch').value = '';
     renderPadItems();
@@ -659,14 +718,27 @@
     setTimeout(clampItems, 0);
 
     var q = ($('#padSearch').value || '').trim();
-    if (q) {
-      var list = state.items.filter(function(it){ return it.name.indexOf(q) >= 0; });
-      list.forEach(function(it){
-        var b = el('button', 'chip' + (it.name === pad.item ? ' on' : ''), it.name);
-        b.setAttribute('data-item', it.name);
-        box.appendChild(b);
-      });
-      if (!list.some(function(it){ return it.name === q; })) {
+    var browsing = inBrowse();
+    var ab = $('#padAllItems');
+    if (ab) ab.classList.toggle('on', browsing);
+
+    function addChip(name, on){
+      var b = el('button', 'chip' + (on ? ' on' : ''), name);
+      b.setAttribute('data-item', name);
+      box.appendChild(b);
+    }
+    if (browsing || q) {
+      var list = q ? state.items.filter(function(it){ return matches(it.name, q); }) : state.items.slice();
+      if (q) {
+        list = list.slice().sort(function(a, b){
+          var pa = normAr(a.name).indexOf(normAr(q)) === 0 ? 0 : 1;
+          var pb = normAr(b.name).indexOf(normAr(q)) === 0 ? 0 : 1;
+          return pa - pb;
+        });
+      }
+      if (!list.length) box.appendChild(el('div', 'empty-line', 'مفيش بند بالاسم ده — تقدر تضيفه جديد.'));
+      list.forEach(function(it){ addChip(it.name, it.name === pad.item); });
+      if (q && !list.some(function(it){ return normAr(it.name) === normAr(q); })) {
         var nb = el('button', 'chip new', '＋ بند جديد: ' + q);
         nb.setAttribute('data-newitem-name', q);
         box.appendChild(nb);
@@ -674,25 +746,42 @@
       return;
     }
     if (pad.expId) {
-      /* وضع التعديل: بند واحد بس (المختار) من غير شرايط زيادة */
-      var one = el('button', 'chip on', pad.item || 'اختار بند');
-      one.setAttribute('data-item', pad.item || '');
-      box.appendChild(one);
+      addChip(pad.item || 'اختار بند', true);
       return;
     }
-    state.items.forEach(function(it){
-      var b = el('button', 'chip' + (it.name === pad.item ? ' on' : ''), it.name);
-      b.setAttribute('data-item', it.name);
-      box.appendChild(b);
-    });
+    state.items.forEach(function(it){ addChip(it.name, it.name === pad.item); });
     var nb2 = el('button', 'chip new', '＋ بند جديد');
     nb2.setAttribute('data-newitem', '1');
     box.appendChild(nb2);
   }
+  function incomeNames(){
+    var seen = {}, out = [];
+    ['جمعية'].forEach(function(n){ seen[n] = 1; out.push(n); });
+    Object.keys(state.days).sort().reverse().forEach(function(k){
+      (state.days[k].income || []).forEach(function(e){
+        if (e.item && !seen[e.item]) { seen[e.item] = 1; out.push(e.item); }
+      });
+    });
+    return out;
+  }
+  function renderIncomeSug(){
+    var box = $('#padIncomeSug');
+    if (!box) return;
+    var q = ($('#padIncomeInput').value || '').trim();
+    var names = incomeNames().filter(function(n){ return matches(n, q); }).slice(0, 12);
+    box.textContent = '';
+    if (!names.length) { box.hidden = true; return; }
+    box.hidden = false;
+    names.forEach(function(n){
+      var b = el('button', 'chip' + (normAr(n) === normAr(q) ? ' on' : ''), n);
+      b.setAttribute('data-inc-pick', n);
+      box.appendChild(b);
+    });
+  }
   /* نحدد ارتفاع شريط البنود على قد صفّين بالظبط عشان مفيش شيب مقطوع نصّه */
   function clampItems(){
     var box = $('#padItems');
-    if (!box || box.hidden) return;
+    if (!box || box.hidden || inBrowse()) return;
     var chips = box.querySelectorAll('.chip');
     box.style.maxHeight = '';
     box.style.overflowY = 'hidden';
@@ -954,12 +1043,22 @@
     if (chip) {
       pad.item = chip.getAttribute('data-item');
       $('#padSearch').value = '';
+      exitBrowse();
+      try { $('#padSearch').blur(); } catch (e) {}
       renderPadItems();
       return;
     }
 
-    var iq = t.closest ? t.closest('[data-inc-quick]') : null;
-    if (iq) { $('#padIncomeInput').value = iq.getAttribute('data-inc-quick'); pad.item = iq.getAttribute('data-inc-quick'); return; }
+    var ip = t.closest ? t.closest('[data-inc-pick]') : null;
+    if (ip) {
+      var pick = ip.getAttribute('data-inc-pick');
+      $('#padIncomeInput').value = pick;
+      pad.item = pick;
+      exitBrowse();
+      try { $('#padIncomeInput').blur(); } catch (e) {}
+      renderIncomeSug();
+      return;
+    }
 
     var nn = t.closest ? t.closest('[data-newitem-name]') : null;
     if (nn) {
@@ -968,6 +1067,8 @@
         if (!state.items.some(function(x){ return x.name === nm; })) state.items.push({ name: nm, type: 'out' });
         pad.item = nm;
         $('#padSearch').value = '';
+        exitBrowse();
+        try { $('#padSearch').blur(); } catch (e) {}
         save();
         renderPadItems();
       }
@@ -997,7 +1098,21 @@
     }
   });
 
-  $('#padSearch').addEventListener('input', function(){ renderPadItems(); });
+  $('#padSearch').addEventListener('input', function(){ enterBrowse(); renderPadItems(); });
+  $('#padSearch').addEventListener('focus', function(){ enterBrowse(); renderPadItems(); });
+  $('#padIncomeInput').addEventListener('input', function(){ enterBrowse(); renderIncomeSug(); });
+  $('#padIncomeInput').addEventListener('focus', function(){ enterBrowse(); renderIncomeSug(); });
+  $('#padAllItems').addEventListener('click', function(){
+    if (inBrowse()) {
+      exitBrowse();
+      try { $('#padSearch').blur(); } catch (e) {}
+    } else {
+      enterBrowse();
+      $('#padSearch').value = '';
+      try { $('#padSearch').blur(); } catch (e) {}
+    }
+    renderPadItems();
+  });
 
   $('#quickGam').addEventListener('click', function(){
     if (pad.mode !== 'expense') return;
@@ -1125,6 +1240,12 @@
   buildKeys();
   render();
   save();
+  syncViewport();
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewport);
+    window.visualViewport.addEventListener('scroll', syncViewport);
+  }
+  window.addEventListener('resize', syncViewport);
 
   if ('serviceWorker' in navigator && location.hostname !== 'ledger.local') {
     window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
