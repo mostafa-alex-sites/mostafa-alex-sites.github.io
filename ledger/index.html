@@ -18,6 +18,7 @@
     --danger:#b3261e; --ok:#15803d; --radius:18px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
   html,body{margin:0;padding:0}
   body{
     background:var(--bg);color:var(--ink);
@@ -47,6 +48,7 @@
   .mrow:active{background:var(--accent-soft)}
   .mrow span{flex:1;font-size:16px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mrow b{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+  .mrow .chev{flex:none;color:var(--muted);font-size:19px;font-weight:800;line-height:1;padding:0 2px}
   .mrow.total{background:var(--accent-soft);border-color:#bfe0dc;cursor:default}
   .mrow.total span,.mrow.total b{color:var(--accent-d)}
   .mrow .del{
@@ -129,7 +131,20 @@
   .confirm-text{margin:0 0 6px;font-size:16px;color:var(--muted);line-height:1.6}
 
   /* لوحة الأرقام */
-  .sheet.padsheet{display:flex;flex-direction:column;gap:8px;overflow:hidden;max-height:96vh}
+  .sheet.padsheet{display:flex;flex-direction:column;gap:7px;overflow-y:auto;overscroll-behavior:contain;max-height:94vh;padding-bottom:calc(18px + env(safe-area-inset-bottom) + 14px)}
+  /* على الشاشات القصيرة نضغط المقاسات عشان كل حاجة تبان من غير سكرول */
+  @media (max-height:760px){
+    .padsheet .key{min-height:46px;font-size:20px}
+    .padval{font-size:29px;padding:4px}
+    .padsheet .primary{min-height:52px;font-size:19px}
+    .padsheet .ghost{min-height:44px;font-size:16px}
+    #padSearch{min-height:44px}
+  }
+  @media (max-height:660px){
+    .padsheet .key{min-height:40px;font-size:18px}
+    .padval{font-size:25px;padding:2px}
+    .padsheet .primary{min-height:48px;font-size:18px}
+  }
   .padsheet .sheet-head{margin-bottom:0}
   .padcur{
     flex:none;text-align:center;font-size:15px;font-weight:800;color:var(--accent-d);
@@ -137,7 +152,7 @@
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .padsheet .items{
-    flex:0 1 auto;max-height:88px;overflow-y:auto;overscroll-behavior:contain;
+    flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;
     padding:2px;-webkit-overflow-scrolling:touch;
   }
   .padsheet .key{min-height:54px;font-size:23px}
@@ -236,6 +251,7 @@
     <div id="padIncomeName" hidden style="flex:none">
       <input class="inp" id="padIncomeInput" placeholder="اسم الإيراد (مثلاً: تحصيل كاش)" autocomplete="off">
     </div>
+    <div id="padCurrent" class="padcur" hidden></div>
     <div id="padSearchWrap" hidden style="flex:none">
       <input class="inp" id="padSearch" placeholder="دوّر على بند…" autocomplete="off">
     </div>
@@ -243,7 +259,6 @@
     <div id="padIncomeQuick" hidden style="flex:none;display:flex;gap:6px">
       <button class="chip" data-inc-quick="جمعية">جمعية</button>
     </div>
-    <div id="padCurrent" class="padcur" hidden></div>
     <div id="padItems" class="items" hidden></div>
     <div class="padval" id="padVal">0</div>
     <div class="keys" id="padKeys"></div>
@@ -326,17 +341,41 @@
   }
   var pad = { mode: null, value: '', shift: 0, expId: null, incId: null, item: '', dayKey: '', ts: 0 };
   var stack = [];
+  var pendingClose = null;
+  var swallowPop = 0;
+  function showOv(id){ $('#' + id).hidden = false; document.body.style.overflow = 'hidden'; }
+  function hideOv(id){ $('#' + id).hidden = true; }
+  function syncScroll(){ document.body.style.overflow = stack.length ? 'hidden' : ''; }
   function pushOverlay(id){
-    if (stack.indexOf(id) < 0) stack.push(id);
-    $('#' + id).hidden = false;
-    document.body.style.overflow = 'hidden';
+    if (stack.indexOf(id) >= 0) { showOv(id); return; }
+    stack.push(id);
+    showOv(id);
+    /* كل ورقة بتاخد خطوة في هيستوري المتصفح عشان زرار رجوع الموبايل يقفلها بدل ما يخرج */
+    try { history.pushState({ ov: stack.length }, ''); } catch (e) {}
+  }
+  function hideTop(){
+    var id = stack.pop();
+    if (id) hideOv(id);
+    syncScroll();
   }
   function popOverlay(id){
-    $('#' + id).hidden = true;
-    var i = stack.indexOf(id);
-    if (i >= 0) stack.splice(i, 1);
-    if (!stack.length) document.body.style.overflow = '';
+    var top = stack[stack.length - 1];
+    if (id !== top) {
+      var i = stack.indexOf(id);
+      if (i >= 0) { stack.splice(i, 1); hideOv(id); syncScroll(); }
+      return;
+    }
+    pendingClose = function(){ hideTop(); };
+    try { history.back(); } catch (e) {}
+    setTimeout(function(){
+      if (pendingClose) { var f = pendingClose; pendingClose = null; f(); swallowPop = 1; }
+    }, 320);
   }
+  window.addEventListener('popstate', function(){
+    if (pendingClose) { var f = pendingClose; pendingClose = null; f(); return; }
+    if (swallowPop) { swallowPop = 0; return; }
+    if (stack.length) hideTop();
+  });
   function goBack(){
     var id = stack[stack.length - 1];
     if (!id) return;
@@ -485,6 +524,7 @@
         row.setAttribute('data-edit-inc', e.id);
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
         row.appendChild(el('b', null, num(e.amount)));
+        row.appendChild(el('i', 'chev', '‹'));
         inc0.appendChild(row);
       });
     }
@@ -528,6 +568,7 @@
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
         var isIn = typeOf(e.item) === 'in';
         row.appendChild(el('b', null, (isIn ? '＋ ' : '') + num(e.amount)));
+        row.appendChild(el('i', 'chev', '‹'));
         c3.appendChild(row);
       });
     }
@@ -596,7 +637,7 @@
     if (pad.ts) $('#padTime').value = timeInputValue(pad.ts);
     $('#padIncomeName').hidden = (mode !== 'income');
     $('#padIncomeQuick').hidden = (mode !== 'income');
-    $('#quickGam').hidden = (mode !== 'expense');
+    $('#quickGam').hidden = (mode !== 'expense' || !!pad.expId);
     $('#padSearch').value = '';
     renderPadItems();
     drawPadValue();
@@ -615,22 +656,52 @@
     cur.hidden = false;
     sw.hidden = false;
     cur.textContent = 'البند: ' + (pad.item || 'اختار بند');
+    setTimeout(clampItems, 0);
 
     var q = ($('#padSearch').value || '').trim();
-    var list = state.items.filter(function(it){ return !q || it.name.indexOf(q) >= 0; });
-    list.forEach(function(it){
+    if (q) {
+      var list = state.items.filter(function(it){ return it.name.indexOf(q) >= 0; });
+      list.forEach(function(it){
+        var b = el('button', 'chip' + (it.name === pad.item ? ' on' : ''), it.name);
+        b.setAttribute('data-item', it.name);
+        box.appendChild(b);
+      });
+      if (!list.some(function(it){ return it.name === q; })) {
+        var nb = el('button', 'chip new', '＋ بند جديد: ' + q);
+        nb.setAttribute('data-newitem-name', q);
+        box.appendChild(nb);
+      }
+      return;
+    }
+    if (pad.expId) {
+      /* وضع التعديل: بند واحد بس (المختار) من غير شرايط زيادة */
+      var one = el('button', 'chip on', pad.item || 'اختار بند');
+      one.setAttribute('data-item', pad.item || '');
+      box.appendChild(one);
+      return;
+    }
+    state.items.forEach(function(it){
       var b = el('button', 'chip' + (it.name === pad.item ? ' on' : ''), it.name);
       b.setAttribute('data-item', it.name);
       box.appendChild(b);
     });
-    if (q && !list.some(function(it){ return it.name === q; })) {
-      var nb = el('button', 'chip new', '＋ بند جديد: ' + q);
-      nb.setAttribute('data-newitem-name', q);
-      box.appendChild(nb);
-    } else if (!q) {
-      var nb2 = el('button', 'chip new', '＋ بند جديد');
-      nb2.setAttribute('data-newitem', '1');
-      box.appendChild(nb2);
+    var nb2 = el('button', 'chip new', '＋ بند جديد');
+    nb2.setAttribute('data-newitem', '1');
+    box.appendChild(nb2);
+  }
+  /* نحدد ارتفاع شريط البنود على قد صفّين بالظبط عشان مفيش شيب مقطوع نصّه */
+  function clampItems(){
+    var box = $('#padItems');
+    if (!box || box.hidden) return;
+    var chips = box.querySelectorAll('.chip');
+    box.style.maxHeight = '';
+    box.style.overflowY = 'hidden';
+    if (!chips.length || !chips[0].offsetHeight) return;
+    var rowH = chips[0].offsetHeight;
+    var limit = rowH * 2 + 7 + 2;
+    if (box.scrollHeight > limit + 2) {
+      box.style.maxHeight = limit + 'px';
+      box.style.overflowY = 'auto';
     }
   }
   function drawPadValue(){
@@ -737,6 +808,7 @@
         row.setAttribute('data-edit-inc-day', k + '|' + e.id);
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
         row.appendChild(el('b', null, num(e.amount)));
+        row.appendChild(el('i', 'chev', '‹'));
         list.appendChild(row);
       });
     }
@@ -747,6 +819,7 @@
         row.setAttribute('data-edit-exp-day', k + '|' + e.id);
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
         row.appendChild(el('b', null, num(e.amount)));
+        row.appendChild(el('i', 'chev', '‹'));
         list.appendChild(row);
       });
     }
