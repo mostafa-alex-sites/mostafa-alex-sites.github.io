@@ -524,7 +524,12 @@
     }
 
     sec.appendChild(el('h2', 'sec', 'أدويتك'));
+    /* اللي خلص النهاردة ينزل آخر القايمة، والباقي يفضل فوق بنفس الترتيب */
+    var dueNow = [], doneNow = [];
     state.meds.forEach(function(m){
+      (logsToday(m).length >= m.perDay ? doneNow : dueNow).push(m);
+    });
+    dueNow.concat(doneNow).forEach(function(m){
       var todayCount = logsToday(m).length;
       var all = m.logs.slice().sort(function(a, b){ return b.ts - a.ts; });
       var stateCls = todayCount > m.perDay ? ' over' : (todayCount >= m.perDay ? ' done' : '');
