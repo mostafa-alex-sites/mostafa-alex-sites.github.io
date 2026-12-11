@@ -85,9 +85,31 @@
     width:100%;max-width:560px;background:var(--card);border-radius:22px 22px 0 0;
     padding:14px 14px calc(16px + env(safe-area-inset-bottom));max-height:94vh;overflow:auto;
   }
-  .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-  .sheet-head h2{margin:0;font-size:20px}
+  .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+  .sheet-head h2{margin:0;font-size:20px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .headbtns{display:flex;align-items:center;gap:8px;flex:none}
   .x{background:#f2f6f8;border:0;width:46px;height:46px;border-radius:13px;font-size:19px;color:var(--muted);cursor:pointer}
+  .back{
+    background:#eef4f6;border:1.5px solid var(--line);min-height:46px;padding:0 14px;border-radius:13px;
+    font:inherit;font-size:16px;font-weight:800;color:var(--accent-d);cursor:pointer;
+    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  }
+  .back:active{background:var(--accent-soft)}
+  .daywrap{display:flex;align-items:stretch;gap:8px;margin-bottom:8px}
+  .daywrap .dayrow{margin-bottom:0;flex:1;min-width:0}
+  .dayedit{
+    flex:none;width:66px;border:1.5px solid var(--line);border-radius:13px;background:#fff;
+    font:inherit;font-size:14px;font-weight:800;color:var(--accent-d);cursor:pointer;
+  }
+  .dayedit:active{background:var(--accent-soft)}
+  .movsec{font-size:15px;font-weight:800;color:var(--muted);margin:12px 2px 6px}
+  .movhint{font-size:14px;color:var(--muted);margin:0 2px 4px}
+  .padtime{flex:none;display:flex;align-items:center;gap:8px}
+  .padtime span{font-size:15px;font-weight:800;color:var(--muted);flex:none}
+  .padtime input{
+    flex:1;min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:#fbfdfe;
+    font:inherit;font-size:17px;font-weight:700;padding:0 10px;color:var(--ink);direction:ltr;text-align:center;
+  }
   .lbl{font-size:15px;color:var(--muted);margin:14px 2px 6px;font-weight:700}
   .inp{
     width:100%;min-height:56px;border:1.5px solid var(--line);border-radius:13px;padding:0 12px;
@@ -115,10 +137,10 @@
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
   .padsheet .items{
-    flex:0 1 auto;max-height:100px;overflow-y:auto;overscroll-behavior:contain;
+    flex:0 1 auto;max-height:88px;overflow-y:auto;overscroll-behavior:contain;
     padding:2px;-webkit-overflow-scrolling:touch;
   }
-  .padsheet .key{min-height:58px;font-size:24px}
+  .padsheet .key{min-height:54px;font-size:23px}
   .padsheet .primary{margin-top:0;min-height:58px}
   .padsheet .ghost{margin-top:0;min-height:50px}
   #padSearch{min-height:48px;font-size:17px}
@@ -130,7 +152,7 @@
   .padsheet .items .chip{font-size:14px;padding:8px 12px}
   .padval{
     flex:none;background:#f2f7f8;border:1.5px solid var(--line);border-radius:16px;text-align:center;
-    font-size:36px;font-weight:800;padding:8px;margin:0;font-variant-numeric:tabular-nums;
+    font-size:33px;font-weight:800;padding:6px;margin:0;font-variant-numeric:tabular-nums;
     direction:ltr;letter-spacing:0;
   }
   .items{display:flex;flex-wrap:wrap;gap:7px}
@@ -209,7 +231,8 @@
 <!-- لوحة الأرقام -->
 <div class="overlay" id="padOverlay" hidden>
   <div class="sheet padsheet" role="dialog" aria-modal="true">
-    <div class="sheet-head"><h2 id="padTitle">مبلغ</h2><button class="x" id="padClose" aria-label="قفل">✕</button></div>
+    <div class="sheet-head"><h2 id="padTitle">مبلغ</h2><div class="headbtns"><button class="back" data-back>→ رجوع</button><button class="x" id="padClose" aria-label="قفل">✕</button></div></div>
+    <div class="padtime" id="padTimeWrap" hidden><span>الوقت</span><input type="time" id="padTime" step="60"></div>
     <div id="padIncomeName" hidden style="flex:none">
       <input class="inp" id="padIncomeInput" placeholder="اسم الإيراد (مثلاً: تحصيل كاش)" autocomplete="off">
     </div>
@@ -232,16 +255,24 @@
 <!-- الأيام -->
 <div class="overlay" id="daysOverlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true">
-    <div class="sheet-head"><h2>الأيام</h2><button class="x" id="daysClose" aria-label="قفل">✕</button></div>
+    <div class="sheet-head"><h2>الأيام</h2><div class="headbtns"><button class="back" data-back>→ رجوع</button><button class="x" id="daysClose" aria-label="قفل">✕</button></div></div>
     <div id="daysList"></div>
     <button class="primary" id="todayBtn">افتح النهاردة</button>
+  </div>
+</div>
+
+<!-- حركات يوم معيّن -->
+<div class="overlay" id="movOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><h2 id="movTitle">حركات اليوم</h2><div class="headbtns"><button class="back" data-back>→ رجوع</button><button class="x" id="movClose" aria-label="قفل">✕</button></div></div>
+    <div id="movList"></div>
   </div>
 </div>
 
 <!-- الإعدادات -->
 <div class="overlay" id="setOverlay" hidden>
   <div class="sheet" role="dialog" aria-modal="true">
-    <div class="sheet-head"><h2>الإعدادات</h2><button class="x" id="setClose" aria-label="قفل">✕</button></div>
+    <div class="sheet-head"><h2>الإعدادات</h2><div class="headbtns"><button class="back" data-back>→ رجوع</button><button class="x" id="setClose" aria-label="قفل">✕</button></div></div>
     <div class="lbl">أسماء الشيفتات</div>
     <div id="shiftNames"></div>
     <div class="lbl">بنود المصاريف</div>
@@ -293,7 +324,27 @@
     for (var i = 0; i < state.items.length; i++) if (state.items[i].name === name) return state.items[i].type;
     return 'out';
   }
-  var pad = { mode: null, value: '', shift: 0, expId: null, item: '' };
+  var pad = { mode: null, value: '', shift: 0, expId: null, incId: null, item: '', dayKey: '', ts: 0 };
+  var stack = [];
+  function pushOverlay(id){
+    if (stack.indexOf(id) < 0) stack.push(id);
+    $('#' + id).hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  function popOverlay(id){
+    $('#' + id).hidden = true;
+    var i = stack.indexOf(id);
+    if (i >= 0) stack.splice(i, 1);
+    if (!stack.length) document.body.style.overflow = '';
+  }
+  function goBack(){
+    var id = stack[stack.length - 1];
+    if (!id) return;
+    if (id === 'padOverlay') closePad();
+    else if (id === 'daysOverlay') closeDays();
+    else if (id === 'movOverlay') closeMov();
+    else if (id === 'setOverlay') closeSettings();
+  }
 
   function $(s){ return document.querySelector(s); }
   function el(tag, cls, text){
@@ -326,6 +377,18 @@
   }
   function clock(ts){ var d = new Date(ts), h = d.getHours(), m = d.getMinutes(), ap = h < 12 ? 'ص' : 'م', hh = h % 12; if (hh === 0) hh = 12; return hh + ':' + pad2(m) + ' ' + ap; }
 
+  function padDay(){ return state.days[pad.dayKey] || day(); }
+  function timeInputValue(ts){
+    var d = new Date(ts);
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function dayTsFromInput(k, hhmm){
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ''));
+    if (!m) return 0;
+    var base = keyToDate(k);
+    base.setHours(Math.min(23, parseInt(m[1], 10)), Math.min(59, parseInt(m[2], 10)), 0, 0);
+    return base.getTime();
+  }
   function blankDay(k){ return { date: k, start: 0, income: [], shifts: [0, 0, 0], expenses: [] }; }
   function normDay(d, k){
     var out = blankDay(k);
@@ -497,8 +560,8 @@
   /* ---------- لوحة الأرقام ---------- */
   function openPad(mode, opts){
     opts = opts || {};
-    pad = { mode: mode, value: '', shift: opts.shift || 0, expId: opts.expId || null, incId: opts.incId || null, item: opts.item || '' };
-    var d = day();
+    pad = { mode: mode, value: '', shift: opts.shift || 0, expId: opts.expId || null, incId: opts.incId || null, item: opts.item || '', dayKey: opts.dayKey || state.current || todayKey(), ts: 0 };
+    var d = padDay();
     var startVal = 0, title = 'مبلغ';
     if (mode === 'start') { startVal = d.start; title = 'رصيد بداية اليوم'; }
     if (mode === 'shift') { startVal = d.shifts[pad.shift] || 0; title = state.shiftNames[pad.shift]; }
@@ -506,7 +569,7 @@
       var incName = '';
       if (pad.incId) {
         var ie = d.income.filter(function(e){ return e.id === pad.incId; })[0];
-        if (ie) { startVal = ie.amount; incName = ie.item; }
+        if (ie) { startVal = ie.amount; incName = ie.item; pad.ts = ie.ts; }
         title = 'تعديل إيراد';
       } else {
         title = 'إيراد / زيادة جديدة';
@@ -517,7 +580,7 @@
     if (mode === 'expense') {
       if (pad.expId) {
         var ex = d.expenses.filter(function(e){ return e.id === pad.expId; })[0];
-        if (ex) { startVal = ex.amount; pad.item = ex.item; }
+        if (ex) { startVal = ex.amount; pad.item = ex.item; pad.ts = ex.ts; }
         title = 'تعديل مصروف';
       } else {
         title = 'مصروف جديد';
@@ -527,18 +590,20 @@
     pad.value = startVal ? String(startVal) : '';
     $('#padTitle').textContent = title;
     $('#padDelete').hidden = !((mode === 'expense' && pad.expId) || (mode === 'income' && pad.incId));
+    $('#padDelete').textContent = mode === 'income' ? 'امسح الإيراد' : 'امسح المصروف';
+    var timeWrap = $('#padTimeWrap');
+    timeWrap.hidden = !pad.ts;
+    if (pad.ts) $('#padTime').value = timeInputValue(pad.ts);
     $('#padIncomeName').hidden = (mode !== 'income');
     $('#padIncomeQuick').hidden = (mode !== 'income');
     $('#quickGam').hidden = (mode !== 'expense');
     $('#padSearch').value = '';
     renderPadItems();
     drawPadValue();
-    $('#padOverlay').hidden = false;
-    document.body.style.overflow = 'hidden';
+    pushOverlay('padOverlay');
   }
   function closePad(){
-    $('#padOverlay').hidden = true;
-    document.body.style.overflow = '';
+    popOverlay('padOverlay');
   }
   function renderPadItems(){
     var box = $('#padItems');
@@ -583,9 +648,10 @@
 
   /* ---------- الحفظ ---------- */
   function savePad(){
-    var d = day();
+    var d = padDay();
     var v = pad.value ? parseInt(pad.value, 10) : 0;
     if (isNaN(v)) v = 0;
+    var newTs = pad.ts ? dayTsFromInput(pad.dayKey, $('#padTime').value) : 0;
     if (pad.mode === 'start') d.start = v;
     else if (pad.mode === 'shift') d.shifts[pad.shift] = v;
     else if (pad.mode === 'income') {
@@ -593,7 +659,7 @@
       if (!nm) { $('#padIncomeInput').focus(); showSnack('اكتب اسم الإيراد الأول', null); return; }
       if (pad.incId) {
         var ie2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
-        if (ie2) { ie2.amount = v; ie2.item = nm; }
+        if (ie2) { ie2.amount = v; ie2.item = nm; if (newTs) ie2.ts = newTs; }
       } else {
         d.income.push({ id: uid(), item: nm, amount: v, ts: Date.now() });
       }
@@ -602,7 +668,7 @@
       if (!pad.item) { showSnack('اختار البند الأول', null); return; }
       if (pad.expId) {
         var ex = d.expenses.filter(function(e){ return e.id === pad.expId; })[0];
-        if (ex) { ex.amount = v; ex.item = pad.item; }
+        if (ex) { ex.amount = v; ex.item = pad.item; if (newTs) ex.ts = newTs; }
       } else {
         d.expenses.push({ id: uid(), item: pad.item, amount: v, ts: Date.now() });
       }
@@ -610,6 +676,7 @@
     save();
     closePad();
     render();
+    refreshMov();
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
   }
 
@@ -622,6 +689,7 @@
     keys.forEach(function(k){
       var dd = state.days[k];
       var tt = totals(dd);
+      var wrap = el('div', 'daywrap');
       var row = el('button', 'dayrow');
       row.setAttribute('data-open-day', k);
       var left = el('div', 'dl');
@@ -631,7 +699,11 @@
       row.appendChild(left);
       var n = el('span', 'dn' + (tt.net < 0 ? ' neg' : ''), num(tt.net));
       row.appendChild(n);
-      list.appendChild(row);
+      wrap.appendChild(row);
+      var ed = el('button', 'dayedit', 'تعديل');
+      ed.setAttribute('data-open-mov', k);
+      wrap.appendChild(ed);
+      list.appendChild(wrap);
     });
     if (keys.length) {
       var totalG = keys.reduce(function(a, k){ return a + gam3eya(state.days[k]); }, 0);
@@ -640,13 +712,48 @@
       foot.appendChild(el('b', null, num(totalG)));
       list.appendChild(foot);
     }
-    $('#daysOverlay').hidden = false;
-    document.body.style.overflow = 'hidden';
+    pushOverlay('daysOverlay');
   }
   function closeDays(){
-    $('#daysOverlay').hidden = true;
-    document.body.style.overflow = '';
+    popOverlay('daysOverlay');
   }
+
+  /* ---------- حركات يوم معيّن (تعديل / مسح) ---------- */
+  var movKey = '';
+  function openMov(k){
+    movKey = k;
+    var d = state.days[k] || blankDay(k);
+    $('#movTitle').textContent = dayLabel(k);
+    var list = $('#movList');
+    list.textContent = '';
+    var incs = (d.income || []).slice().reverse();
+    var exps = (d.expenses || []).slice().reverse();
+    if (!incs.length && !exps.length) list.appendChild(el('div', 'empty-line', 'مفيش حركات في اليوم ده.'));
+    else list.appendChild(el('div', 'movhint', 'دوس على أي حركة تعدّل المبلغ أو البند أو الوقت، أو تمسحها.'));
+    if (incs.length) {
+      list.appendChild(el('div', 'movsec', 'إيرادات / زيادة · ' + incs.length + ' بند'));
+      incs.forEach(function(e){
+        var row = el('button', 'mrow');
+        row.setAttribute('data-edit-inc-day', k + '|' + e.id);
+        row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
+        row.appendChild(el('b', null, num(e.amount)));
+        list.appendChild(row);
+      });
+    }
+    if (exps.length) {
+      list.appendChild(el('div', 'movsec', 'مصاريف · ' + exps.length + ' بند'));
+      exps.forEach(function(e){
+        var row = el('button', 'mrow');
+        row.setAttribute('data-edit-exp-day', k + '|' + e.id);
+        row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
+        row.appendChild(el('b', null, num(e.amount)));
+        list.appendChild(row);
+      });
+    }
+    pushOverlay('movOverlay');
+  }
+  function closeMov(){ popOverlay('movOverlay'); }
+  function refreshMov(){ if (movKey && !$('#movOverlay').hidden) openMov(movKey); }
 
   /* ---------- إعدادات ---------- */
   function openSettings(){
@@ -671,8 +778,7 @@
     sel.value = String(state.startHour);
     $('#gamOpenInp').value = String(state.gamOpen || 0);
     drawItemChips();
-    $('#setOverlay').hidden = false;
-    document.body.style.overflow = 'hidden';
+    pushOverlay('setOverlay');
   }
   function drawItemChips(){
     var box = $('#itemChips');
@@ -687,8 +793,7 @@
     });
   }
   function closeSettings(){
-    $('#setOverlay').hidden = true;
-    document.body.style.overflow = '';
+    popOverlay('setOverlay');
   }
 
   /* ---------- توست ---------- */
@@ -726,6 +831,9 @@
   document.addEventListener('click', function(ev){
     var t = ev.target;
 
+    var bk = t.closest ? t.closest('[data-back]') : null;
+    if (bk) { goBack(); return; }
+
     var p = t.closest ? t.closest('[data-pad]') : null;
     if (p) {
       openPad(p.getAttribute('data-pad'), { shift: parseInt(p.getAttribute('data-idx') || '0', 10) });
@@ -739,6 +847,23 @@
 
     var ei = t.closest ? t.closest('[data-edit-inc]') : null;
     if (ei) { openPad('income', { incId: ei.getAttribute('data-edit-inc') }); return; }
+
+    var om = t.closest ? t.closest('[data-open-mov]') : null;
+    if (om) { openMov(om.getAttribute('data-open-mov')); return; }
+
+    var eid = t.closest ? t.closest('[data-edit-inc-day]') : null;
+    if (eid) {
+      var pa = eid.getAttribute('data-edit-inc-day').split('|');
+      openPad('income', { incId: pa[1], dayKey: pa[0] });
+      return;
+    }
+
+    var eed = t.closest ? t.closest('[data-edit-exp-day]') : null;
+    if (eed) {
+      var pb = eed.getAttribute('data-edit-exp-day').split('|');
+      openPad('expense', { expId: pb[1], dayKey: pb[0] });
+      return;
+    }
 
     var ee = t.closest ? t.closest('[data-edit-exp]') : null;
     if (ee) { openPad('expense', { expId: ee.getAttribute('data-edit-exp') }); return; }
@@ -814,15 +939,15 @@
   $('#padOverlay').addEventListener('click', function(ev){ if (ev.target === $('#padOverlay')) closePad(); });
   $('#padSave').addEventListener('click', savePad);
   $('#padDelete').addEventListener('click', function(){
-    var d = day();
+    var d = padDay();
     if (pad.mode === 'income' && pad.incId) {
       var iid = pad.incId;
       var inc = d.income.filter(function(e){ return e.id === iid; })[0];
       if (!inc) return;
       askConfirm('تمسح «' + inc.item + '»؟', 'المبلغ ' + num(inc.amount) + '.', 'أيوه، امسحه', function(){
         d.income = d.income.filter(function(e){ return e.id !== iid; });
-        save(); closePad(); render();
-        showSnack('اتمسح: ' + inc.item, function(){ d.income.push(inc); save(); render(); });
+        save(); closePad(); render(); refreshMov();
+        showSnack('اتمسح: ' + inc.item, function(){ d.income.push(inc); save(); render(); refreshMov(); });
       });
       return;
     }
@@ -831,9 +956,9 @@
     if (!ex) return;
     askConfirm('تمسح «' + ex.item + '»؟', 'المبلغ ' + num(ex.amount) + '.', 'أيوه، امسحه', function(){
       d.expenses = d.expenses.filter(function(e){ return e.id !== id; });
-      save(); closePad(); render();
+      save(); closePad(); render(); refreshMov();
       showSnack('اتمسح: ' + ex.item, function(){
-        d.expenses.push(ex); save(); render();
+        d.expenses.push(ex); save(); render(); refreshMov();
       });
     });
   });
@@ -842,6 +967,8 @@
   $('#daysBtn').addEventListener('click', openDays);
   $('#daysClose').addEventListener('click', closeDays);
   $('#daysOverlay').addEventListener('click', function(ev){ if (ev.target === $('#daysOverlay')) closeDays(); });
+  $('#movClose').addEventListener('click', closeMov);
+  $('#movOverlay').addEventListener('click', function(ev){ if (ev.target === $('#movOverlay')) closeMov(); });
   $('#todayBtn').addEventListener('click', function(){
     state.current = todayKey();
     day(); save(); closeDays(); render();
@@ -903,9 +1030,7 @@
 
   document.addEventListener('keydown', function(ev){
     if (ev.key === 'Escape') {
-      if (!$('#padOverlay').hidden) closePad();
-      if (!$('#daysOverlay').hidden) closeDays();
-      if (!$('#setOverlay').hidden) closeSettings();
+      if (stack.length) { goBack(); return; }
     }
   });
 
