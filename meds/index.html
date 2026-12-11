@@ -85,10 +85,11 @@
   .med.over{border-color:#f0c4c0;background:#fff8f7}
   .med-main{flex:1;min-width:0}
   .med-name{
-    display:block;width:100%;background:none;border:0;padding:2px 0;margin:0;font:inherit;
+    display:flex;align-items:center;gap:2px;width:100%;background:none;border:0;padding:2px 0;margin:0;font:inherit;
     font-size:19px;font-weight:800;color:var(--ink);text-align:right;cursor:pointer;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
+  .med-name .nm-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .med-name svg{flex:none;color:var(--muted)}
   .med-name:active{color:var(--accent)}
   .med-sub{display:block;font-size:15px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .med-sub.done{color:#15803d;font-weight:700}
@@ -109,6 +110,9 @@
     font:inherit;font-size:17px;font-weight:800;cursor:pointer;
   }
   .mini:active{background:var(--accent-d)}
+  .mini.ghost{background:#eef3f5;color:var(--ink)}
+  .arch{background:#fbfcfd;opacity:.95}
+  .arch-name{display:block;font-size:17px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hist{margin-top:2px}
   .logrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid #eef2f4;min-height:52px}
   .logrow:last-child{border-bottom:0}
@@ -230,7 +234,7 @@
     <div id="sheetHist"></div>
 
     <button class="primary" id="saveMed">احفظ</button>
-    <button class="danger" id="delMed" hidden>امسح الدواء</button>
+    <button class="danger" id="delMed" hidden>شيل الدواء من القايمة (السجل بيتحفظ في الأرشيف)</button>
   </div>
 </div>
 
@@ -245,7 +249,7 @@
   var KEY = 'dawaya.v1';
   var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   var DAYS = ['الأحد','الاتنين','الثلاثا','الأربعا','الخميس','الجمعة','السبت'];
-  var state = { v: 1, seeded: false, meds: [] };
+  var state = { v: 1, seeded: false, meds: [], archived: [] };
   var SEED = [
     { name: 'Verserc', perDay: 2 },
     { name: 'Amocerebral', perDay: 2 },
@@ -259,7 +263,7 @@
     { name: 'Cobalonerv', perDay: 1 },
     { name: 'Centrum', perDay: 1 },
     { name: 'Apidon', perDay: 1 },
-    { name: 'Insulin', perDay: 1 }
+    { name: 'Insulin', perDay: 2 }
   ];
   var openHist = {};
   var draft = null;
@@ -274,21 +278,28 @@
   function pad(n){ return (n < 10 ? '0' : '') + n; }
   function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
+  function normMed(m){
+    return {
+      id: m.id || uid(),
+      name: String(m.name || '').slice(0, 80),
+      perDay: Math.max(1, Math.min(12, parseInt(m.perDay, 10) || 1)),
+      times: Array.isArray(m.times) ? m.times.slice(0, 12) : [],
+      logs: Array.isArray(m.logs) ? m.logs.filter(function(l){ return l && typeof l.ts === 'number'; }) : [],
+      archivedAt: m.archivedAt || 0
+    };
+  }
   function load(){
     try {
       var raw = localStorage.getItem(KEY);
       if (!raw) return;
       var p = JSON.parse(raw);
       if (p && Array.isArray(p.meds)) {
-        state = { v: 1, seeded: !!p.seeded, meds: p.meds.map(function(m){
-          return {
-            id: m.id || uid(),
-            name: String(m.name || '').slice(0, 80),
-            perDay: Math.max(1, Math.min(12, parseInt(m.perDay, 10) || 1)),
-            times: Array.isArray(m.times) ? m.times.slice(0, 12) : [],
-            logs: Array.isArray(m.logs) ? m.logs.filter(function(l){ return l && typeof l.ts === 'number'; }) : []
-          };
-        }) };
+        state = {
+          v: 1,
+          seeded: !!p.seeded,
+          meds: p.meds.map(normMed),
+          archived: Array.isArray(p.archived) ? p.archived.map(normMed) : []
+        };
       }
     } catch (e) { /* بيانات تالفة: نبدأ من جديد بدل ما نكسر الصفحة */ }
   }
@@ -384,6 +395,21 @@
     return t[Math.min(takenCount, t.length - 1)] || '';
   }
 
+  function penIcon(){
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '15');
+    svg.setAttribute('height', '15');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>';
+    return svg;
+  }
+
   /* ---------- الرسم ---------- */
   function render(){
     var now = new Date();
@@ -473,8 +499,10 @@
       var card = el('div', 'med' + stateCls);
 
       var main = el('div', 'med-main');
-      var nm = el('button', 'med-name', m.name);
+      var nm = el('button', 'med-name');
       nm.setAttribute('data-edit', m.id);
+      nm.appendChild(penIcon());
+      nm.appendChild(el('span', 'nm-txt', m.name));
       main.appendChild(nm);
 
       var subTxt;
@@ -490,6 +518,34 @@
 
       sec.appendChild(card);
     });
+
+    if (state.archived.length) {
+      var ah = el('h2', 'sec', 'الأرشيف');
+      ah.appendChild(el('span', 'count', String(state.archived.length)));
+      sec.appendChild(ah);
+      state.archived.slice().sort(function(a, b){ return (b.archivedAt || 0) - (a.archivedAt || 0); })
+        .forEach(function(m){
+          var row = el('div', 'med arch');
+          var main = el('div', 'med-main');
+          main.appendChild(el('b', 'arch-name', m.name));
+          var last = m.logs.length
+            ? lastLabel(m.logs.slice().sort(function(a, b){ return b.ts - a.ts; })[0].ts)
+            : '—';
+          main.appendChild(el('span', 'med-sub', pl(m.logs.length, DOSE) + ' · آخر جرعة ' + last));
+          row.appendChild(main);
+
+          var rs = el('button', 'mini ghost', 'رجّعه');
+          rs.setAttribute('data-restore', m.id);
+          row.appendChild(rs);
+
+          var pg = el('button', 'del', '✕');
+          pg.setAttribute('data-purge', m.id);
+          pg.setAttribute('aria-label', 'امسح نهائي');
+          row.appendChild(pg);
+
+          sec.appendChild(row);
+        });
+    }
   }
 
   /* ---------- تسجيل جرعة ---------- */
@@ -667,6 +723,35 @@
       return;
     }
 
+    var rs = t.closest ? t.closest('[data-restore]') : null;
+    if (rs) {
+      var rid = rs.getAttribute('data-restore');
+      var back = null;
+      state.archived = state.archived.filter(function(m){
+        if (m.id === rid) { back = m; return false; }
+        return true;
+      });
+      if (back) {
+        back.archivedAt = 0;
+        state.meds.push(back);
+        save(); render();
+        showSnack('رجّعنا ' + back.name + ' للقايمة', null);
+      }
+      return;
+    }
+
+    var pg = t.closest ? t.closest('[data-purge]') : null;
+    if (pg) {
+      var pid = pg.getAttribute('data-purge');
+      var gone = state.archived.filter(function(m){ return m.id === pid; })[0];
+      if (gone && window.confirm('تمسح «' + gone.name + '» نهائي بكل سجله؟ مفيش رجوع بعد كده.')) {
+        state.archived = state.archived.filter(function(m){ return m.id !== pid; });
+        save(); render();
+        showSnack('اتمسح نهائي', null);
+      }
+      return;
+    }
+
     var dl = t.closest ? t.closest('[data-dellog]') : null;
     if (dl) {
       var parts = dl.getAttribute('data-dellog').split('|');
@@ -696,10 +781,12 @@
     if (!draft || !draft.id) return;
     var med = medById(draft.id);
     if (!med) return;
-    if (!window.confirm('تمسح «' + med.name + '» وكل سجله؟')) return;
+    if (!window.confirm('تشيل «' + med.name + '» من القايمة؟ السجل بتاعه هيفضل محفوظ في الأرشيف.')) return;
     state.meds = state.meds.filter(function(m){ return m.id !== med.id; });
+    med.archivedAt = Date.now();
+    state.archived.push(med);
     save(); closeSheet(); render();
-    showSnack('مسحنا ' + med.name, null);
+    showSnack('اتشال ' + med.name + ' من القايمة — سجله في الأرشيف', null);
   });
   $('#mName').addEventListener('keydown', function(ev){
     if (ev.key === 'Enter') { ev.preventDefault(); $('#mName').blur(); }
