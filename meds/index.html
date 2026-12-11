@@ -177,6 +177,8 @@
     width:100%;min-height:56px;margin-top:12px;border:1.5px solid #f0c4c0;border-radius:16px;
     background:#fff;color:var(--danger);font:inherit;font-size:17px;font-weight:700;cursor:pointer;
   }
+  .confirm h2{margin:0 0 8px;font-size:21px}
+  .confirm-text{margin:0 0 6px;font-size:16px;color:var(--muted);line-height:1.6}
   .snack{
     position:fixed;inset-inline:0;bottom:calc(88px + env(safe-area-inset-bottom));
     margin:0 auto;width:calc(100% - 28px);max-width:532px;
@@ -549,6 +551,22 @@
   }
 
   /* ---------- تسجيل جرعة ---------- */
+  function askConfirm(title, text, okLabel, onOk){
+    var ov = el('div', 'overlay');
+    var sheet = el('div', 'sheet confirm');
+    sheet.appendChild(el('h2', null, title));
+    if (text) sheet.appendChild(el('p', 'confirm-text', text));
+    var ok = el('button', 'danger', okLabel);
+    var cancel = el('button', 'primary', 'لا، رجوع');
+    ok.addEventListener('click', function(){ ov.parentNode.removeChild(ov); onOk(); });
+    cancel.addEventListener('click', function(){ ov.parentNode.removeChild(ov); });
+    sheet.appendChild(ok);
+    sheet.appendChild(cancel);
+    ov.appendChild(sheet);
+    ov.addEventListener('click', function(ev){ if (ev.target === ov) ov.parentNode.removeChild(ov); });
+    document.body.appendChild(ov);
+  }
+
   var snackTimer = null;
   function showSnack(text, undo){
     var sn = $('#snack');
@@ -744,10 +762,15 @@
     if (pg) {
       var pid = pg.getAttribute('data-purge');
       var gone = state.archived.filter(function(m){ return m.id === pid; })[0];
-      if (gone && window.confirm('تمسح «' + gone.name + '» نهائي بكل سجله؟ مفيش رجوع بعد كده.')) {
-        state.archived = state.archived.filter(function(m){ return m.id !== pid; });
-        save(); render();
-        showSnack('اتمسح نهائي', null);
+      if (gone) {
+        askConfirm('تمسح «' + gone.name + '» نهائي؟',
+          'ده بيمسح كل سجله من الأرشيف، ومفيش رجوع بعد كده.',
+          'أيوه، امسح نهائي',
+          function(){
+            state.archived = state.archived.filter(function(m){ return m.id !== pid; });
+            save(); render();
+            showSnack('اتمسح نهائي', null);
+          });
       }
       return;
     }
@@ -756,16 +779,19 @@
     if (dl) {
       var parts = dl.getAttribute('data-dellog').split('|');
       var med = medById(parts[0]);
-      if (med && window.confirm('تمسح الجرعة دي من السجل؟')) {
-        var removed = med.logs.filter(function(l){ return l.id === parts[1]; })[0];
-        med.logs = med.logs.filter(function(l){ return l.id !== parts[1]; });
-        save(); render();
-        if (!$('#overlay').hidden) fillSheetInfo(parts[0]);
-        if (removed) {
-          showSnack('مسحنا الجرعة', function(){
-            med.logs.push(removed); save(); render();
-          });
-        }
+      if (med) {
+        askConfirm('تمسح الجرعة دي؟', logStamp(med.logs.filter(function(l){ return l.id === parts[1]; }).map(function(l){ return l.ts; })[0] || Date.now()), 'أيوه، امسحها', function(){
+          var removed = med.logs.filter(function(l){ return l.id === parts[1]; })[0];
+          med.logs = med.logs.filter(function(l){ return l.id !== parts[1]; });
+          save(); render();
+          if (!$('#overlay').hidden) fillSheetInfo(parts[0]);
+          if (removed) {
+            showSnack('مسحنا الجرعة', function(){
+              med.logs.push(removed); save(); render();
+              if (!$('#overlay').hidden) fillSheetInfo(parts[0]);
+            });
+          }
+        });
       }
       return;
     }
@@ -781,12 +807,16 @@
     if (!draft || !draft.id) return;
     var med = medById(draft.id);
     if (!med) return;
-    if (!window.confirm('تشيل «' + med.name + '» من القايمة؟ السجل بتاعه هيفضل محفوظ في الأرشيف.')) return;
-    state.meds = state.meds.filter(function(m){ return m.id !== med.id; });
-    med.archivedAt = Date.now();
-    state.archived.push(med);
-    save(); closeSheet(); render();
-    showSnack('اتشال ' + med.name + ' من القايمة — سجله في الأرشيف', null);
+    askConfirm('تشيل «' + med.name + '» من القايمة؟',
+      'السجل بتاعه هيفضل محفوظ في الأرشيف، وتقدر ترجّعه في أي وقت.',
+      'أيوه، شيله',
+      function(){
+        state.meds = state.meds.filter(function(m){ return m.id !== med.id; });
+        med.archivedAt = Date.now();
+        state.archived.push(med);
+        save(); closeSheet(); render();
+        showSnack('اتشال ' + med.name + ' من القايمة — سجله في الأرشيف', null);
+      });
   });
   $('#mName').addEventListener('keydown', function(ev){
     if (ev.key === 'Enter') { ev.preventDefault(); $('#mName').blur(); }
@@ -799,7 +829,7 @@
   init();
   render();
 
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && location.hostname !== 'dawaya.local') {
     window.addEventListener('load', function(){
       navigator.serviceWorker.register('sw.js').catch(function(){});
     });
