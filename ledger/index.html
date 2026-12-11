@@ -106,9 +106,25 @@
   .confirm-text{margin:0 0 6px;font-size:16px;color:var(--muted);line-height:1.6}
 
   /* لوحة الأرقام */
+  .sheet.padsheet{display:flex;flex-direction:column;gap:8px;overflow:hidden;max-height:96vh}
+  .padsheet .sheet-head{margin-bottom:0}
+  .padcur{
+    flex:none;text-align:center;font-size:15px;font-weight:800;color:var(--accent-d);
+    background:var(--accent-soft);border-radius:11px;padding:6px 10px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .padsheet .items{
+    flex:0 1 auto;max-height:100px;overflow-y:auto;overscroll-behavior:contain;
+    padding:2px;-webkit-overflow-scrolling:touch;
+  }
+  .padsheet .key{min-height:58px;font-size:24px}
+  .padsheet .primary{margin-top:0;min-height:58px}
+  .padsheet .ghost{margin-top:0;min-height:50px}
+  #padNewItem .inp{min-height:48px}
+  #padNewItem .ghost{margin-top:8px}
   .padval{
-    background:#f2f7f8;border:1.5px solid var(--line);border-radius:16px;text-align:center;
-    font-size:40px;font-weight:800;padding:10px;margin:8px 0 10px;font-variant-numeric:tabular-nums;
+    flex:none;background:#f2f7f8;border:1.5px solid var(--line);border-radius:16px;text-align:center;
+    font-size:36px;font-weight:800;padding:8px;margin:0;font-variant-numeric:tabular-nums;
     direction:ltr;letter-spacing:0;
   }
   .items{display:flex;flex-wrap:wrap;gap:7px}
@@ -118,7 +134,7 @@
   }
   .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .chip.new{background:#fff;border-style:dashed;color:var(--accent-d)}
-  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;direction:ltr}
+  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;direction:ltr;flex:none}
   .key{
     min-height:62px;border:1.5px solid var(--line);border-radius:14px;background:#fbfdfe;
     font:inherit;font-size:26px;font-weight:800;color:var(--ink);cursor:pointer;
@@ -167,6 +183,7 @@
   <div class="date-line" id="dayLine"></div>
 
   <section id="startCard"></section>
+  <section id="incCard"></section>
   <section id="shiftCard"></section>
   <section id="expCard"></section>
 </div>
@@ -183,8 +200,12 @@
 
 <!-- لوحة الأرقام -->
 <div class="overlay" id="padOverlay" hidden>
-  <div class="sheet" role="dialog" aria-modal="true">
+  <div class="sheet padsheet" role="dialog" aria-modal="true">
     <div class="sheet-head"><h2 id="padTitle">مبلغ</h2><button class="x" id="padClose" aria-label="قفل">✕</button></div>
+    <div id="padIncomeName" hidden style="flex:none">
+      <input class="inp" id="padIncomeInput" placeholder="اسم الإيراد (مثلاً: تحصيل كاش)" autocomplete="off">
+    </div>
+    <div id="padCurrent" class="padcur" hidden></div>
     <div id="padItems" class="items" hidden></div>
     <div id="padNewItem" hidden style="margin-top:10px">
       <input class="inp" id="padNewItemInput" placeholder="اسم البند الجديد" autocomplete="off">
@@ -275,12 +296,17 @@
   }
   function clock(ts){ var d = new Date(ts), h = d.getHours(), m = d.getMinutes(), ap = h < 12 ? 'ص' : 'م', hh = h % 12; if (hh === 0) hh = 12; return hh + ':' + pad2(m) + ' ' + ap; }
 
-  function blankDay(k){ return { date: k, start: 0, extra: 0, shifts: [0, 0, 0], expenses: [] }; }
+  function blankDay(k){ return { date: k, start: 0, income: [], shifts: [0, 0, 0], expenses: [] }; }
   function normDay(d, k){
     var out = blankDay(k);
     if (!d) return out;
     out.start = Math.max(0, Math.round(Number(d.start) || 0));
-    out.extra = Math.max(0, Math.round(Number(d.extra) || 0));
+    out.income = Array.isArray(d.income) ? d.income.filter(function(e){ return e && typeof e === 'object'; }).map(function(e){
+      return { id: e.id || uid(), item: String(e.item || '').slice(0, 40), amount: Math.max(0, Math.round(Number(e.amount) || 0)), ts: Number(e.ts) || Date.now() };
+    }) : [];
+    if (!out.income.length && Math.round(Number(d.extra) || 0) > 0) {
+      out.income = [{ id: uid(), item: 'زيادة', amount: Math.round(Number(d.extra)), ts: Date.now() }];
+    }
     out.shifts = [0, 0, 0].map(function(_, i){
       var v = d.shifts && d.shifts[i];
       return Math.max(0, Math.round(Number(v) || 0));
@@ -316,13 +342,10 @@
   }
   function totals(d){
     var shifts = (d.shifts || []).reduce(function(a, b){ return a + b; }, 0);
-    var exp = 0, inc = 0;
-    (d.expenses || []).forEach(function(e){
-      if (typeOf(e.item) === 'in') inc += e.amount;
-      else exp += e.amount;
-    });
-    var left = (d.start || 0) + (d.extra || 0);
-    return { shifts: shifts, exp: exp, inc: inc, left: left, net: left + shifts + inc - exp };
+    var exp = (d.expenses || []).reduce(function(a, e){ return a + e.amount; }, 0);
+    var inc = (d.income || []).reduce(function(a, e){ return a + e.amount; }, 0);
+    var left = (d.start || 0) + inc;
+    return { shifts: shifts, exp: exp, inc: inc, left: left, net: left + shifts - exp };
   }
 
   /* ---------- الرسم ---------- */
@@ -337,12 +360,37 @@
     var c1 = el('div', 'card');
     c1.appendChild(el('div', 'card-title', 'بداية اليوم'));
     c1.appendChild(moneyRow('رصيد بداية اليوم', d.start, 'start'));
-    c1.appendChild(moneyRow('فلوس زيادة', d.extra, 'extra'));
     var tt = el('div', 'mrow total');
     tt.appendChild(el('span', null, 'إجمالي اللي على الشمال'));
     tt.appendChild(el('b', null, num(t.left)));
     c1.appendChild(tt);
     sc.appendChild(c1);
+
+    /* إيرادات / زيادة */
+    var inc0 = el('div', 'card');
+    var ict = el('div', 'card-title', 'إيرادات / زيادة');
+    ict.appendChild(el('span', null, d.income.length ? d.income.length + ' بند' : ''));
+    inc0.appendChild(ict);
+    if (!d.income.length) {
+      inc0.appendChild(el('div', 'empty-line', 'مفيش إيرادات النهاردة.'));
+    } else {
+      d.income.slice().reverse().forEach(function(e){
+        var row = el('button', 'mrow');
+        row.setAttribute('data-edit-inc', e.id);
+        row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
+        row.appendChild(el('b', null, num(e.amount)));
+        inc0.appendChild(row);
+      });
+    }
+    var addInc = el('button', 'addline', '＋ ضيف إيراد');
+    addInc.setAttribute('data-add-inc', '1');
+    inc0.appendChild(addInc);
+    var ti = el('div', 'mrow total');
+    ti.appendChild(el('span', null, 'إجمالي الإيرادات'));
+    ti.appendChild(el('b', null, num(t.inc)));
+    inc0.appendChild(ti);
+    $('#incCard').textContent = '';
+    $('#incCard').appendChild(inc0);
 
     /* الشيفتات */
     var sh = $('#shiftCard');
@@ -404,12 +452,23 @@
   /* ---------- لوحة الأرقام ---------- */
   function openPad(mode, opts){
     opts = opts || {};
-    pad = { mode: mode, value: '', shift: opts.shift || 0, expId: opts.expId || null, item: opts.item || '' };
+    pad = { mode: mode, value: '', shift: opts.shift || 0, expId: opts.expId || null, incId: opts.incId || null, item: opts.item || '' };
     var d = day();
     var startVal = 0, title = 'مبلغ';
     if (mode === 'start') { startVal = d.start; title = 'رصيد بداية اليوم'; }
-    if (mode === 'extra') { startVal = d.extra; title = 'فلوس زيادة'; }
     if (mode === 'shift') { startVal = d.shifts[pad.shift] || 0; title = state.shiftNames[pad.shift]; }
+    if (mode === 'income') {
+      var incName = '';
+      if (pad.incId) {
+        var ie = d.income.filter(function(e){ return e.id === pad.incId; })[0];
+        if (ie) { startVal = ie.amount; incName = ie.item; }
+        title = 'تعديل إيراد';
+      } else {
+        title = 'إيراد / زيادة جديدة';
+      }
+      $('#padIncomeInput').value = incName;
+      pad.item = incName;
+    }
     if (mode === 'expense') {
       if (pad.expId) {
         var ex = d.expenses.filter(function(e){ return e.id === pad.expId; })[0];
@@ -422,7 +481,8 @@
     }
     pad.value = startVal ? String(startVal) : '';
     $('#padTitle').textContent = title;
-    $('#padDelete').hidden = !(mode === 'expense' && pad.expId);
+    $('#padDelete').hidden = !((mode === 'expense' && pad.expId) || (mode === 'income' && pad.incId));
+    $('#padIncomeName').hidden = (mode !== 'income');
     $('#padNewItem').hidden = true;
     $('#padNewItemInput').value = '';
     renderPadItems();
@@ -437,8 +497,11 @@
   function renderPadItems(){
     var box = $('#padItems');
     box.textContent = '';
-    if (pad.mode !== 'expense') { box.hidden = true; return; }
+    var cur = $('#padCurrent');
+    if (pad.mode !== 'expense') { box.hidden = true; cur.hidden = true; return; }
     box.hidden = false;
+    cur.hidden = false;
+    cur.textContent = 'البند: ' + (pad.item || 'اختار بند');
     state.items.forEach(function(it){
       var b = el('button', 'chip' + (it.name === pad.item ? ' on' : ''), it.name);
       b.setAttribute('data-item', it.name);
@@ -467,8 +530,17 @@
     var v = pad.value ? parseInt(pad.value, 10) : 0;
     if (isNaN(v)) v = 0;
     if (pad.mode === 'start') d.start = v;
-    else if (pad.mode === 'extra') d.extra = v;
     else if (pad.mode === 'shift') d.shifts[pad.shift] = v;
+    else if (pad.mode === 'income') {
+      var nm = ($('#padIncomeInput').value || '').trim().slice(0, 40);
+      if (!nm) { $('#padIncomeInput').focus(); showSnack('اكتب اسم الإيراد الأول', null); return; }
+      if (pad.incId) {
+        var ie2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
+        if (ie2) { ie2.amount = v; ie2.item = nm; }
+      } else {
+        d.income.push({ id: uid(), item: nm, amount: v, ts: Date.now() });
+      }
+    }
     else if (pad.mode === 'expense') {
       if (!pad.item) { showSnack('اختار البند الأول', null); return; }
       if (pad.expId) {
@@ -587,6 +659,12 @@
     var ae = t.closest ? t.closest('[data-add-exp]') : null;
     if (ae) { openPad('expense', {}); return; }
 
+    var ai = t.closest ? t.closest('[data-add-inc]') : null;
+    if (ai) { openPad('income', {}); return; }
+
+    var ei = t.closest ? t.closest('[data-edit-inc]') : null;
+    if (ei) { openPad('income', { incId: ei.getAttribute('data-edit-inc') }); return; }
+
     var ee = t.closest ? t.closest('[data-edit-exp]') : null;
     if (ee) { openPad('expense', { expId: ee.getAttribute('data-edit-exp') }); return; }
 
@@ -642,6 +720,17 @@
   $('#padSave').addEventListener('click', savePad);
   $('#padDelete').addEventListener('click', function(){
     var d = day();
+    if (pad.mode === 'income' && pad.incId) {
+      var iid = pad.incId;
+      var inc = d.income.filter(function(e){ return e.id === iid; })[0];
+      if (!inc) return;
+      askConfirm('تمسح «' + inc.item + '»؟', 'المبلغ ' + num(inc.amount) + '.', 'أيوه، امسحه', function(){
+        d.income = d.income.filter(function(e){ return e.id !== iid; });
+        save(); closePad(); render();
+        showSnack('اتمسح: ' + inc.item, function(){ d.income.push(inc); save(); render(); });
+      });
+      return;
+    }
     var id = pad.expId;
     var ex = d.expenses.filter(function(e){ return e.id === id; })[0];
     if (!ex) return;
@@ -685,7 +774,12 @@
   $('#shareBtn').addEventListener('click', function(){
     var d = day(), t = totals(d);
     var lines = ['دفتر ' + dayLabel(d.date), ''];
-    lines.push('بداية اليوم: ' + num(d.start) + (d.extra ? ' + زيادة ' + num(d.extra) : ''));
+    lines.push('بداية اليوم: ' + num(d.start));
+    if (d.income.length) {
+      lines.push('إيرادات / زيادة:');
+      d.income.forEach(function(e){ lines.push('- ' + e.item + ': ' + num(e.amount)); });
+    }
+    lines.push('إجمالي اللي على الشمال: ' + num(t.left));
     state.shiftNames.forEach(function(n, i){ lines.push(n + ': ' + num(d.shifts[i])); });
     lines.push('إجمالي الشيفتات: ' + num(t.shifts));
     if (d.expenses.length) {
@@ -693,7 +787,6 @@
       d.expenses.forEach(function(e){ lines.push('- ' + e.item + ': ' + num(e.amount)); });
     }
     lines.push('إجمالي المصاريف: ' + num(t.exp));
-    if (t.inc) lines.push('إجمالي الداخل: ' + num(t.inc));
     lines.push('الفاضل: ' + num(t.net));
     var txt = lines.join('\n');
     if (navigator.share) { navigator.share({ text: txt }).catch(function(){}); return; }
