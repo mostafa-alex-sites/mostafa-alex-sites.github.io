@@ -293,7 +293,7 @@
   }
   function todayKey(){
     var a = autoKey();
-    if (state.manual && state.manual.base === a && state.manual.at) return a + '#' + state.manual.at;
+    if (state.manual && state.manual.base === a && state.manual.key) return state.manual.key;
     return a;
   }
   function headerDate(){
@@ -343,7 +343,11 @@
         state = {
           v: 1,
           startHour: Math.max(0, Math.min(23, parseInt(p.startHour, 10) || 13)),
-          manual: (p.manual && p.manual.base && p.manual.at) ? { base: String(p.manual.base), at: p.manual.at } : null,
+          manual: (p.manual && p.manual.base && p.manual.at) ? {
+            base: String(p.manual.base),
+            at: p.manual.at,
+            key: p.manual.key || (String(p.manual.base) + '#' + p.manual.at)
+          } : null,
           tasks: p.tasks.map(normTask)
         };
       }
@@ -616,7 +620,7 @@
       sel.appendChild(o);
     }
     sel.value = String(state.startHour);
-    $('#startHint').textContent = 'لو دوست «ابدأ اليوم»، القايمة ترجع للمهام اليومية، واللي خلصته النهاردة يتصفّر، وأي مهمة لسه ما خلصتهاش تتشال من القايمة.';
+    $('#startHint').textContent = 'لو دوست «ابدأ اليوم»، اللي خلصته النهاردة يتصفّر والتاريخ يتقدّم، وكل اللي لسه فاضل بيفضل في القايمة زي ما هو.';
     $('#autoHint').textContent = 'من غير ما تدوس حاجة، اليوم بيتجدد لوحده كل يوم الساعة ' + hourLabel(state.startHour) + '. أي حاجة تخلصها قبل كده بتتحسب على اليوم اللي فات.';
     $('#startOverlay').hidden = false;
     document.body.style.overflow = 'hidden';
@@ -627,22 +631,19 @@
   }
   function doStartDay(){
     var prevManual = state.manual;
-    var prevTasks = state.tasks.slice();
-    state.manual = { base: autoKey(), at: Date.now() };
-    state.tasks = state.tasks.filter(function(t){ return t.repeat || everDone(t); });
+    state.manual = { base: autoKey(), at: Date.now(), key: autoKey() + '#' + uid() };
     save();
     closeStartSheet();
     render();
     showSnack('بدأنا يوم جديد', function(){
       state.manual = prevManual;
-      state.tasks = prevTasks;
       save(); render();
     });
   }
   function startDay(){
     syncDay();
     if (!activeTasks().length) { doStartDay(); return; }
-    askConfirm('تبدأ يوم جديد؟', 'اللي فاضل في القايمة هيتشال.', 'أيوه، ابدأ', doStartDay);
+    askConfirm('تبدأ يوم جديد؟', 'اللي خلص هيتشال، واللي لسه فاضل هيفضل.', 'أيوه، ابدأ', doStartDay);
   }
 
   /* ---------- الأحداث ---------- */
