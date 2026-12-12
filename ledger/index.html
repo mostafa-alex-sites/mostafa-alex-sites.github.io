@@ -905,16 +905,19 @@
     var box = $('#padIncomeSug');
     if (!box) return;
     var q = ($('#padIncomeInput').value || '').trim();
-    var names = incomeNames().filter(function(n){ return matches(n, q); }).slice(0, 12);
+    var all = incomeNames();
+    var names = all.filter(function(n){ return matches(n, q); }).slice(0, 12);
+    /* الاسم اللي كتبه ومش موجود في البنود: لازم يبانله «+ بند جديد» حتى لو مفيش بند مطابق */
+    var isNew = !!q && !all.some(function(n){ return normAr(n) === normAr(q); });
     box.textContent = '';
-    if (!names.length) { box.hidden = true; return; }
+    if (!names.length && !isNew) { box.hidden = true; return; }
     box.hidden = false;
     names.forEach(function(n){
       var b = el('button', 'chip' + (normAr(n) === normAr(q) ? ' on' : ''), n);
       b.setAttribute('data-inc-pick', n);
       box.appendChild(b);
     });
-    if (q && !names.some(function(n){ return normAr(n) === normAr(q); })) {
+    if (isNew) {
       var nb = el('button', 'chip new', '＋ بند جديد: ' + q);
       nb.setAttribute('data-inc-new', q);
       box.appendChild(nb);
