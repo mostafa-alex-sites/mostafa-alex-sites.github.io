@@ -220,13 +220,23 @@
   .shake{animation:sh .3s}
   @keyframes sh{0%,100%{transform:translateX(0)}25%{transform:translateX(6px)}75%{transform:translateX(-6px)}}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+  /* النسخ الاحتياطية */
+  .bknote{font-size:14px;color:var(--muted);margin:8px 2px 0;line-height:1.6}
+  .hright{display:flex;align-items:center;gap:8px}
+  .hbtn{background:var(--card);border:1px solid var(--line);border-radius:13px;min-height:46px;min-width:46px;padding:0 10px;font:inherit;font-size:17px;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+  .hbtn:active{background:#f2f6f8}
+  .ghost{width:100%;min-height:56px;margin-top:10px;border:1.5px solid var(--line);border-radius:15px;background:#f7fafb;color:var(--ink);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <div class="brand">دوا<span>يا</span></div>
-    <div class="date" id="todayLine"></div>
+    <div class="hright">
+      <div class="date" id="todayLine"></div>
+      <button class="hbtn" id="bkBtn" aria-label="نسخة احتياطية">⚙</button>
+    </div>
   </header>
 
   <section class="sum" id="summary" aria-live="polite"></section>
@@ -263,6 +273,16 @@
 
     <button class="primary" id="saveMed">احفظ</button>
     <button class="danger" id="delMed" hidden>شيل الدواء من القايمة (السجل بيتحفظ في الأرشيف)</button>
+  </div>
+</div>
+
+
+<div class="overlay" id="bkOverlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head"><h2>النسخة الاحتياطية</h2><button class="x" id="bkClose" aria-label="قفل">✕</button></div>
+    <p class="bknote" id="bkInfo"></p>
+    <button class="primary" id="bkExport">نسخة احتياطية (ملف)</button>
+    <button class="ghost" id="bkImport">استرجاع من ملف</button>
   </div>
 </div>
 
@@ -333,9 +353,315 @@
       }
     } catch (e) { /* بيانات تالفة: نبدأ من جديد بدل ما نكسر الصفحة */ }
   }
+  function buildJson(){ return JSON.stringify(state); }
   function save(){
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    try { storeWrite(buildJson()); } catch (e) {}
   }
+  /* ==================== التخزين على الجهاز (IndexedDB + نسخ احتياطية) ====================
+     البيانات بتتحفظ على الموبايل نفسه في مكانين: نسخة سريعة في localStorage ونسخة أساسية
+     في IndexedDB. ومع كل تعديل بنسيب نسخ احتياطية مؤرخة جوه التطبيق. وفيه زرار بيطلّع
+     ملف نسخة احتياطية وزرار بيرجّع من ملف. مفيش أي حاجة بتطلع من الجهاز لوحدها. */
+  var APP_ID = 'meds';
+  var APP_NAME = 'دوايا';
+  var DB_NAME = 'dawaya-db';
+  var KV_STORE = 'kv';
+  var BK_STORE = 'backups';
+  var BK_GAP = 120000;     /* نسخة مؤرخة كل دقيقتين على الأكثر */
+  var BK_RECENT = 12;      /* آخر ١٢ نسخة سريعة */
+  var BK_DAY = 7;          /* نسخة أول كل يوم، آخر ٧ أيام */
+  var BK_IMPORT = 3;       /* نسخة قبل كل استرجاع */
+  var appDb = null, appDbReady = false, pendJson = null, pendAt = 0;
+  var lastBkAt = 0, lastDayBk = '';
+
+  function bkPad2(n){ return (n < 10 ? '0' : '') + n; }
+  function bkStamp(ts){
+    var d = new Date(ts), h = d.getHours(), m = d.getMinutes(), ap = h < 12 ? 'ص' : 'م', hh = h % 12;
+    if (hh === 0) hh = 12;
+    return hh + ':' + bkPad2(m) + ' ' + ap;
+  }
+  function bkDayOf(ts){
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + bkPad2(d.getMonth() + 1) + '-' + bkPad2(d.getDate());
+  }
+  function bkToday(){ return bkDayOf(Date.now()); }
+  function mirrorSet(json, at){
+    try {
+      localStorage.setItem(KEY, json);
+      localStorage.setItem(KEY + '.at', String(at));
+    } catch (e) {}
+  }
+  function mirrorAt(){
+    try { return Number(localStorage.getItem(KEY + '.at')) || 0; } catch (e) { return 0; }
+  }
+  function appDbOpen(cb){
+    var req;
+    try { req = indexedDB.open(DB_NAME, 1); } catch (e) { cb(null); return; }
+    req.onupgradeneeded = function (ev) {
+      var db = ev.target.result;
+      try {
+        if (!db.objectStoreNames.contains(KV_STORE)) db.createObjectStore(KV_STORE);
+        if (!db.objectStoreNames.contains(BK_STORE)) {
+          var st = db.createObjectStore(BK_STORE, { keyPath: 'id', autoIncrement: true });
+          st.createIndex('ts', 'ts');
+        }
+      } catch (e) {}
+    };
+    req.onsuccess = function () { cb(req.result); };
+    req.onerror = function () { cb(null); };
+    req.onblocked = function () { cb(null); };
+  }
+  function appDbGetState(cb){
+    if (!appDb) { cb(null); return; }
+    try {
+      var rq = appDb.transaction(KV_STORE, 'readonly').objectStore(KV_STORE).get('state');
+      rq.onsuccess = function () { cb(rq.result || null); };
+      rq.onerror = function () { cb(null); };
+    } catch (e) { cb(null); }
+  }
+  function appDbPutState(json, at){
+    if (!appDb) return;
+    try {
+      appDb.transaction(KV_STORE, 'readwrite').objectStore(KV_STORE).put({ json: json, at: at }, 'state');
+    } catch (e) {}
+  }
+  function appDbBackup(json, kind){
+    if (!appDb || !json) return;
+    try {
+      var tx = appDb.transaction(BK_STORE, 'readwrite');
+      tx.objectStore(BK_STORE).add({ ts: Date.now(), kind: kind, json: json });
+      tx.oncomplete = function () { appDbPrune(); drawBkInfo(); };
+    } catch (e) {}
+  }
+  function appDbPrune(){
+    if (!appDb) return;
+    try {
+      var tx = appDb.transaction(BK_STORE, 'readwrite');
+      var st = tx.objectStore(BK_STORE);
+      var seen = { auto: [], day: [], import: [] };
+      var cur = st.openCursor();
+      cur.onsuccess = function (ev) {
+        var c = ev.target.result;
+        if (c) {
+          var k = c.value && c.value.kind;
+          if (seen[k]) seen[k].push(c.value.id);
+          c.continue();
+          return;
+        }
+        var lim = { auto: BK_RECENT, day: BK_DAY, import: BK_IMPORT };
+        Object.keys(seen).forEach(function (k) {
+          var ids = seen[k], extra = ids.length - (lim[k] || 0);
+          for (var i = 0; i < extra; i++) { try { st.delete(ids[i]); } catch (e) {} }
+        });
+      };
+    } catch (e) {}
+  }
+  function appDbScan(cb){
+    var out = { maxTs: 0, dayTs: 0 };
+    if (!appDb) { cb(out); return; }
+    try {
+      var idx = appDb.transaction(BK_STORE, 'readonly').objectStore(BK_STORE).index('ts');
+      var cur = idx.openCursor(null, 'prev');
+      cur.onsuccess = function (ev) {
+        var c = ev.target.result;
+        if (!c) { cb(out); return; }
+        var v = c.value || {};
+        if (v.ts > out.maxTs) out.maxTs = v.ts;
+        if (v.kind === 'day' && !out.dayTs) out.dayTs = v.ts;
+        c.continue();
+      };
+      cur.onerror = function () { cb(out); };
+    } catch (e) { cb(out); }
+  }
+  function storeWrite(json){
+    var at = Date.now();
+    mirrorSet(json, at);
+    if (!appDbReady) { pendJson = json; pendAt = at; return; }
+    appDbPutState(json, at);
+    if (at - lastBkAt >= BK_GAP) { lastBkAt = at; appDbBackup(json, 'auto'); }
+    var dk = bkToday();
+    if (dk !== lastDayBk) { lastDayBk = dk; appDbBackup(json, 'day'); }
+  }
+  function storeInit(adopt){
+    appDbOpen(function (db) {
+      appDb = db;
+      if (!db) { appDbReady = false; drawBkInfo(); return; }
+      appDbGetState(function (rec) {
+        appDbReady = true;
+        var memAt = mirrorAt();
+        if (rec && rec.json && rec.at && (!memAt || rec.at > memAt)) {
+          adopt(rec.json, rec.at);
+        } else if (pendJson) {
+          appDbPutState(pendJson, pendAt || Date.now());
+          if (!rec) appDbBackup(pendJson, 'day');
+        } else if (rec && rec.json && rec.at) {
+          appDbPutState(rec.json, rec.at);
+        }
+        appDbScan(function (scan) {
+          lastBkAt = scan.maxTs || 0;
+          lastDayBk = scan.dayTs ? bkDayOf(scan.dayTs) : '';
+          drawBkInfo();
+        });
+      });
+    });
+  }
+  function drawBkInfo(){
+    var n = document.getElementById('bkInfo');
+    if (!n) return;
+    if (lastBkAt) n.textContent = 'آخر نسخة محفوظة على الجهاز: ' + bkStamp(lastBkAt) + ' — والبيانات كلها على الموبايل مش على سيرفر.';
+    else n.textContent = 'البيانات كلها على الموبايل نفسه، وبتتحفظ لوحدها. اطلع ملف نسخة احتياطية تحتفظ بيه بره التطبيق كمان.';
+  }
+  function bkConfirm(title, text, okLabel, onOk){
+    var ov = document.createElement('div');
+    ov.className = 'overlay';
+    var sh = document.createElement('div');
+    sh.className = 'sheet confirm';
+    var h = document.createElement('h2');
+    h.textContent = title;
+    sh.appendChild(h);
+    if (text) {
+      var p = document.createElement('p');
+      p.className = 'confirm-text';
+      p.textContent = text;
+      sh.appendChild(p);
+    }
+    var ok = document.createElement('button');
+    ok.className = 'primary';
+    ok.textContent = okLabel;
+    ok.style.background = 'var(--danger)';
+    var no = document.createElement('button');
+    no.className = 'ghost';
+    no.textContent = 'لا، رجوع';
+    ok.addEventListener('click', function () { closeBkConfirm(); onOk(); });
+    no.addEventListener('click', closeBkConfirm);
+    function closeBkConfirm(){
+      try { document.body.removeChild(ov); } catch (e) {}
+      document.body.style.overflow = '';
+    }
+    sh.appendChild(ok);
+    sh.appendChild(no);
+    ov.appendChild(sh);
+    ov.addEventListener('click', function (ev) { if (ev.target === ov) closeBkConfirm(); });
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+  }
+  function bkExport(){
+    var txt;
+    try {
+      txt = JSON.stringify({
+        app: APP_ID, name: APP_NAME, kind: 'backup', v: 1,
+        exportedAt: new Date().toISOString(),
+        data: JSON.parse(buildJson())
+      }, null, 2);
+    } catch (e) { showSnack('مش قادر أجهّز النسخة', null); return; }
+    var now = new Date();
+    var name = APP_ID + '-' + bkToday() + '-' + bkPad2(now.getHours()) + bkPad2(now.getMinutes()) + '.json';
+    if (window.AndroidBridge && window.AndroidBridge.saveFile) {
+      try { window.AndroidBridge.saveFile(name, txt); return; } catch (e) {}
+    }
+    try {
+      var blob = new Blob([txt], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { try { URL.revokeObjectURL(url); document.body.removeChild(a); } catch (e) {} }, 1500);
+      showSnack('الملف نزل — احفظه في درايف كمان', null);
+    } catch (e) { showSnack('مش قادر أطلّع الملف من هنا', null); }
+  }
+  window.__bkSaved = function (ok) {
+    showSnack(ok ? 'النسخة اتحفظت في الملف' : 'مش قادر أحفظ الملف', null);
+  };
+  function bkPick(){
+    if (window.AndroidBridge && window.AndroidBridge.pickFile) {
+      try { window.AndroidBridge.pickFile(); return; } catch (e) {}
+    }
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'application/json,.json,text/plain';
+    inp.style.display = 'none';
+    inp.addEventListener('change', function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        try { document.body.removeChild(inp); } catch (e) {}
+        bkRestoreText(String(r.result || ''));
+      };
+      r.onerror = function () { showSnack('مش قادر أقرا الملف', null); };
+      r.readAsText(f);
+    });
+    document.body.appendChild(inp);
+    inp.click();
+  }
+  function bkUnwrap(o){
+    if (o && typeof o === 'object' && o.data && typeof o.data === 'object' && (o.kind === 'backup' || o.app)) return o.data;
+    return o;
+  }
+  function bkRestoreText(txt){
+    var o = null;
+    try { o = JSON.parse(String(txt || '')); } catch (e) { o = null; }
+    var data = bkUnwrap(o);
+    if (!data || typeof data !== 'object' || !validState(data)) {
+      showSnack('الملف ده مش نسخة احتياطية للتطبيق', null);
+      return;
+    }
+    bkConfirm('استرجاع من ملف', 'الملف فيه ' + summaryOf(data) + '. اللي على الجهاز دلوقتي هيتشال ويتحل محله.', 'أيوه، استرجع', function () { bkApplyRestore(data); });
+  }
+  window.__restoreText = function (txt) { bkRestoreText(txt); };
+  function bkApplyRestore(data){
+    try {
+      var json = JSON.stringify(data);
+      var at = Date.now();
+      var cur = null;
+      try { cur = buildJson(); } catch (e) { cur = null; }
+      if (cur) appDbBackup(cur, 'import');
+      mirrorSet(json, at);
+      if (appDbReady) appDbPutState(json, at);
+      showSnack('بنرجّع النسخة…', null);
+      setTimeout(function () { try { location.reload(); } catch (e) {} }, 350);
+    } catch (e) { showSnack('مش قادر أرجّع النسخة', null); }
+  }
+  function adoptStored(json, at){
+    try {
+      mirrorSet(json, at);
+      load();
+      render();
+      showSnack('رجّعنا بياناتك من النسخة المحفوظة على الجهاز', null);
+    } catch (e) {}
+  }
+  function bindBk(){
+    var e1 = document.getElementById('bkExport');
+    var e2 = document.getElementById('bkImport');
+    if (e1) e1.addEventListener('click', function (ev) { if (ev) ev.preventDefault(); bkExport(); });
+    if (e2) e2.addEventListener('click', function (ev) { if (ev) ev.preventDefault(); bkPick(); });
+    var e3 = document.getElementById('bkBtn');
+    if (e3) e3.addEventListener('click', function (ev) {
+      if (ev) ev.preventDefault();
+      var ov = document.getElementById('bkOverlay');
+      if (ov) { ov.hidden = false; document.body.style.overflow = 'hidden'; drawBkInfo(); }
+    });
+    var e4 = document.getElementById('bkClose');
+    if (e4) e4.addEventListener('click', function (ev) {
+      if (ev) ev.preventDefault();
+      var ov = document.getElementById('bkOverlay');
+      if (ov) { ov.hidden = true; document.body.style.overflow = ''; }
+    });
+    var e5 = document.getElementById('bkOverlay');
+    if (e5) e5.addEventListener('click', function (ev) {
+      if (ev.target === e5) { e5.hidden = true; document.body.style.overflow = ''; }
+    });
+  }
+
+  function validState(d){ return !!(d && typeof d === 'object' && Array.isArray(d.meds)); }
+  function summaryOf(d){
+    var logs = 0;
+    (d.meds || []).forEach(function(m){ logs += (m.logs || []).length; });
+    return (d.meds || []).length + ' دواء · ' + logs + ' جرعة مسجلة';
+  }
+
   function init(){
     load();
     if (!state.seeded) {
@@ -1079,6 +1405,8 @@
 
   init();
   render();
+  bindBk();
+  storeInit(adoptStored);
 
   if ('serviceWorker' in navigator && location.hostname !== 'dawaya.local') {
     window.addEventListener('load', function(){
