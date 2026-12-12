@@ -280,7 +280,7 @@
     <div class="sheet-head"><h2 id="padTitle">مبلغ</h2><div class="headbtns"><button class="back" data-back>→ رجوع</button><button class="x" id="padClose" aria-label="قفل">✕</button></div></div>
     <div class="padtime" id="padTimeWrap" hidden><span>الوقت</span><input type="time" id="padTime" step="60"></div>
     <div id="padIncomeName" hidden style="flex:none">
-      <input class="inp" id="padIncomeInput" placeholder="اسم الإيراد (مثلاً: تحصيل كاش)" autocomplete="off">
+      <input class="inp" id="padIncomeInput" placeholder="اسم البند (مثلاً: تحصيل كاش)" autocomplete="off">
       <div id="padIncomeSug" class="items" hidden style="margin-top:8px;min-height:0"></div>
     </div>
     <div id="padCurrent" class="padcur" hidden></div>
@@ -782,7 +782,7 @@
         title = 'تعديل إيراد';
       } else {
         title = 'إيراد / زيادة جديدة';
-        incName = 'إيراد';
+        incName = '';
       }
       $('#padIncomeInput').value = incName;
       pad.item = incName;
@@ -951,7 +951,8 @@
     if (pad.mode === 'start') { d.start = v; d.manual = true; d.carried = ''; }
     else if (pad.mode === 'shift') d.shifts[pad.shift] = v;
     else if (pad.mode === 'income') {
-      var nm = ($('#padIncomeInput').value || '').trim().slice(0, 40) || 'إيراد عام';
+      var nm = ($('#padIncomeInput').value || '').trim().slice(0, 40);
+      if (!nm || nm === 'إيراد') nm = 'إيراد عام';
       addIncItem(nm);
       if (pad.incId) {
         var ie2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
