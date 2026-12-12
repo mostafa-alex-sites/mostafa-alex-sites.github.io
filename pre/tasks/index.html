@@ -344,6 +344,8 @@
   var BK_IMPORT = 3;       /* نسخة قبل كل استرجاع */
   var appDb = null, appDbReady = false, pendJson = null, pendAt = 0;
   var lastBkAt = 0, lastDayBk = '';
+  /* وقت النسخة اللي فتحنا بيها التطبيق، قبل أي حفظ بيحصل في التشغيل */
+  var bootMirrorAt = mirrorAt();
 
   function bkPad2(n){ return (n < 10 ? '0' : '') + n; }
   function bkStamp(ts){
@@ -459,7 +461,7 @@
       if (!db) { appDbReady = false; drawBkInfo(); return; }
       appDbGetState(function (rec) {
         appDbReady = true;
-        var memAt = mirrorAt();
+        var memAt = bootMirrorAt;
         if (rec && rec.json && rec.at && (!memAt || rec.at > memAt)) {
           adopt(rec.json, rec.at);
         } else if (pendJson) {
@@ -471,6 +473,12 @@
         appDbScan(function (scan) {
           lastBkAt = scan.maxTs || 0;
           lastDayBk = scan.dayTs ? bkDayOf(scan.dayTs) : '';
+          /* نسخة أول كل يوم، بتاخد الحالة اللي فتحنا بيها التطبيق قبل أي تعديل */
+          if (bkToday() !== lastDayBk) {
+            var j = null;
+            try { j = buildJson(); } catch (e) { j = null; }
+            if (j) { lastDayBk = bkToday(); appDbBackup(j, 'day'); }
+          }
           drawBkInfo();
         });
       });
