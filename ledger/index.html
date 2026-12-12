@@ -235,6 +235,10 @@
 
   /* النسخ الاحتياطية */
   .bknote{font-size:14px;color:var(--muted);margin:8px 2px 0;line-height:1.6}
+  /* تحويل من الجمعية */
+  .mrow.tr{background:#f3f7fb;border-color:#d8e6f2}
+  .mrow.tr b{color:#1f5f8b}
+  .addline.tr{background:#f3f7fb;border-color:#d8e6f2;color:#1f5f8b}
 </style>
 </head>
 <body>
@@ -287,6 +291,7 @@
     <div class="padval" id="padVal">0</div>
     <div class="keys" id="padKeys"></div>
     <button class="primary" id="padSave">احفظ</button>
+    <button class="ghost" id="padToTransfer" hidden>خلّيه تحويل من الجمعية</button>
     <button class="ghost" id="padDelete" hidden>امسح المصروف</button>
   </div>
 </div>
@@ -566,7 +571,7 @@
   function gam3eya(d){
     /* صافي اليوم: جمعية كمصروف (بتتحوش) ناقص جمعية كإيراد (استلاف منها) */
     var out = (d.expenses || []).reduce(function(a, e){ return e.item === 'جمعية' ? a + e.amount : a; }, 0);
-    var inn = (d.income || []).reduce(function(a, e){ return e.item === 'جمعية' ? a + e.amount : a; }, 0);
+    var inn = (d.income || []).reduce(function(a, e){ return (e.item === 'جمعية' || e.kind === 'transfer') ? a + e.amount : a; }, 0);
     return out - inn;
   }
   function gamTotal(){
@@ -578,8 +583,10 @@
     var shifts = (d.shifts || []).reduce(function(a, b){ return a + b; }, 0);
     var exp = (d.expenses || []).reduce(function(a, e){ return a + e.amount; }, 0);
     var inc = (d.income || []).reduce(function(a, e){ return a + e.amount; }, 0);
+    var tr = (d.income || []).reduce(function(a, e){ return e.kind === 'transfer' ? a + e.amount : a; }, 0);
     var left = (d.start || 0) + inc;
-    return { shifts: shifts, exp: exp, inc: inc, left: left, net: left + shifts - exp };
+    /* inc = كل اللي دخل الدرج (فيه التحويل)، incOnly = الإيراد الحقيقي بس */
+    return { shifts: shifts, exp: exp, inc: inc, tr: tr, incOnly: inc - tr, left: left, net: left + shifts - exp };
   }
 
   /* ---------- ترحيل الفاضل من يوم للي بعده ----------
@@ -639,9 +646,10 @@
       inc0.appendChild(el('div', 'empty-line', 'مفيش إيرادات النهاردة.'));
     } else {
       d.income.slice().reverse().forEach(function(e){
-        var row = el('button', 'mrow');
+        var isTr = e.kind === 'transfer';
+        var row = el('button', 'mrow' + (isTr ? ' tr' : ''));
         row.setAttribute('data-edit-inc', e.id);
-        row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
+        row.appendChild(el('span', null, (isTr ? '⇄ ' : '') + e.item + ' · ' + clock(e.ts)));
         row.appendChild(el('b', null, num(e.amount)));
         row.appendChild(el('i', 'chev', '‹'));
         inc0.appendChild(row);
@@ -650,10 +658,19 @@
     var addInc = el('button', 'addline', '＋ ضيف إيراد');
     addInc.setAttribute('data-add-inc', '1');
     inc0.appendChild(addInc);
+    var addTr = el('button', 'addline tr', '⇄ تحويل من الجمعية');
+    addTr.setAttribute('data-add-transfer', '1');
+    inc0.appendChild(addTr);
     var ti = el('div', 'mrow total');
     ti.appendChild(el('span', null, 'إجمالي الإيرادات'));
-    ti.appendChild(el('b', null, num(t.inc)));
+    ti.appendChild(el('b', null, num(t.incOnly)));
     inc0.appendChild(ti);
+    if (t.tr) {
+      var ttr = el('div', 'mrow tr');
+      ttr.appendChild(el('span', null, 'تحويل من الجمعية (مش إيراد)'));
+      ttr.appendChild(el('b', null, num(t.tr)));
+      inc0.appendChild(ttr);
+    }
     $('#incCard').textContent = '';
     $('#incCard').appendChild(inc0);
 
@@ -738,6 +755,13 @@
       $('#padIncomeInput').value = incName;
       pad.item = incName;
     }
+    if (mode === 'transfer') {
+      title = 'تحويل من الجمعية';
+      if (pad.incId) {
+        var te = d.income.filter(function(e){ return e.id === pad.incId; })[0];
+        if (te) { startVal = te.amount; pad.ts = te.ts; }
+      }
+    }
     if (mode === 'expense') {
       if (pad.expId) {
         var ex = d.expenses.filter(function(e){ return e.id === pad.expId; })[0];
@@ -750,8 +774,9 @@
     }
     pad.value = startVal ? String(startVal) : '';
     $('#padTitle').textContent = title;
-    $('#padDelete').hidden = !((mode === 'expense' && pad.expId) || (mode === 'income' && pad.incId));
-    $('#padDelete').textContent = mode === 'income' ? 'امسح الإيراد' : 'امسح المصروف';
+    $('#padDelete').hidden = !((mode === 'expense' && pad.expId) || ((mode === 'income' || mode === 'transfer') && pad.incId));
+    $('#padDelete').textContent = mode === 'transfer' ? 'امسح التحويل' : (mode === 'income' ? 'امسح الإيراد' : 'امسح المصروف');
+    $('#padToTransfer').hidden = !(mode === 'income' && pad.incId);
     var timeWrap = $('#padTimeWrap');
     timeWrap.hidden = !pad.ts;
     if (pad.ts) $('#padTime').value = timeInputValue(pad.ts);
@@ -885,6 +910,14 @@
         d.income.push({ id: uid(), item: nm, amount: v, ts: Date.now() });
       }
     }
+    else if (pad.mode === 'transfer') {
+      if (pad.incId) {
+        var te2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
+        if (te2) { te2.amount = v; te2.kind = 'transfer'; te2.item = 'تحويل من الجمعية'; if (newTs) te2.ts = newTs; }
+      } else {
+        d.income.push({ id: uid(), item: 'تحويل من الجمعية', amount: v, ts: Date.now(), kind: 'transfer' });
+      }
+    }
     else if (pad.mode === 'expense') {
       if (!pad.item) { showSnack('اختار البند الأول', null); return; }
       if (pad.expId) {
@@ -954,9 +987,10 @@
     if (incs.length) {
       list.appendChild(el('div', 'movsec', 'إيرادات / زيادة · ' + incs.length + ' بند'));
       incs.forEach(function(e){
-        var row = el('button', 'mrow');
+        var isTr = e.kind === 'transfer';
+        var row = el('button', 'mrow' + (isTr ? ' tr' : ''));
         row.setAttribute('data-edit-inc-day', k + '|' + e.id);
-        row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
+        row.appendChild(el('span', null, (isTr ? '⇄ ' : '') + e.item + ' · ' + clock(e.ts)));
         row.appendChild(el('b', null, num(e.amount)));
         row.appendChild(el('i', 'chev', '‹'));
         list.appendChild(row);
@@ -1075,8 +1109,17 @@
     var ai = t.closest ? t.closest('[data-add-inc]') : null;
     if (ai) { openPad('income', {}); return; }
 
+    var at = t.closest ? t.closest('[data-add-transfer]') : null;
+    if (at) { openPad('transfer', {}); return; }
+
     var ei = t.closest ? t.closest('[data-edit-inc]') : null;
-    if (ei) { openPad('income', { incId: ei.getAttribute('data-edit-inc') }); return; }
+    if (ei) {
+      var eid0 = ei.getAttribute('data-edit-inc');
+      var d0 = padDay();
+      var ent0 = (d0.income || []).filter(function(x){ return x.id === eid0; })[0];
+      openPad(ent0 && ent0.kind === 'transfer' ? 'transfer' : 'income', { incId: eid0 });
+      return;
+    }
 
     var om = t.closest ? t.closest('[data-open-mov]') : null;
     if (om) { openMov(om.getAttribute('data-open-mov')); return; }
@@ -1084,7 +1127,9 @@
     var eid = t.closest ? t.closest('[data-edit-inc-day]') : null;
     if (eid) {
       var pa = eid.getAttribute('data-edit-inc-day').split('|');
-      openPad('income', { incId: pa[1], dayKey: pa[0] });
+      var dk0 = state.days[pa[0]] || {};
+      var ent1 = (dk0.income || []).filter(function(x){ return x.id === pa[1]; })[0];
+      openPad(ent1 && ent1.kind === 'transfer' ? 'transfer' : 'income', { incId: pa[1], dayKey: pa[0] });
       return;
     }
 
@@ -1194,9 +1239,21 @@
   $('#padClose').addEventListener('click', closePad);
   $('#padOverlay').addEventListener('click', function(ev){ if (ev.target === $('#padOverlay')) closePad(); });
   $('#padSave').addEventListener('click', savePad);
+  $('#padToTransfer').addEventListener('click', function(){
+    var d = padDay();
+    if (!pad.incId) return;
+    var inc = d.income.filter(function(e){ return e.id === pad.incId; })[0];
+    if (!inc) return;
+    askConfirm('تحوّله لتحويل من الجمعية؟', 'المبلغ ' + num(inc.amount) + ' هيتخصم من رصيد الجمعية، والدرج زي ما هو.', 'أيوه، حوّله', function(){
+      inc.kind = 'transfer';
+      inc.item = 'تحويل من الجمعية';
+      save(); closePad(); render(); refreshMov();
+      showSnack('بقى تحويل من الجمعية', null);
+    });
+  });
   $('#padDelete').addEventListener('click', function(){
     var d = padDay();
-    if (pad.mode === 'income' && pad.incId) {
+    if ((pad.mode === 'income' || pad.mode === 'transfer') && pad.incId) {
       var iid = pad.incId;
       var inc = d.income.filter(function(e){ return e.id === iid; })[0];
       if (!inc) return;
