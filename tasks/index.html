@@ -464,20 +464,23 @@
         var memAt = bootMirrorAt;
         if (rec && rec.json && rec.at && (!memAt || rec.at > memAt)) {
           adopt(rec.json, rec.at);
-        } else if (pendJson) {
-          appDbPutState(pendJson, pendAt || Date.now());
-          if (!rec) appDbBackup(pendJson, 'day');
-        } else if (rec && rec.json && rec.at) {
-          appDbPutState(rec.json, rec.at);
+        }
+        /* بعد القرار: الحالة اللي في الإيد لازم تتسجل في IndexedDB، حتى لو التطبيق
+           ما حفظش وقت الفتح (زي أول تشغيل بعد التحديث وبيانات قديمة في localStorage) */
+        var j = null;
+        try { j = buildJson(); } catch (e) { j = null; }
+        if (j) {
+          var at = Date.now();
+          mirrorSet(j, at);
+          appDbPutState(j, at);
         }
         appDbScan(function (scan) {
           lastBkAt = scan.maxTs || 0;
           lastDayBk = scan.dayTs ? bkDayOf(scan.dayTs) : '';
           /* نسخة أول كل يوم، بتاخد الحالة اللي فتحنا بيها التطبيق قبل أي تعديل */
-          if (bkToday() !== lastDayBk) {
-            var j = null;
-            try { j = buildJson(); } catch (e) { j = null; }
-            if (j) { lastDayBk = bkToday(); appDbBackup(j, 'day'); }
+          if (j && bkToday() !== lastDayBk) {
+            lastDayBk = bkToday();
+            appDbBackup(j, 'day');
           }
           drawBkInfo();
         });
