@@ -697,6 +697,7 @@
         title = 'تعديل إيراد';
       } else {
         title = 'إيراد / زيادة جديدة';
+        incName = 'إيراد';
       }
       $('#padIncomeInput').value = incName;
       pad.item = incName;
@@ -840,8 +841,7 @@
     if (pad.mode === 'start') d.start = v;
     else if (pad.mode === 'shift') d.shifts[pad.shift] = v;
     else if (pad.mode === 'income') {
-      var nm = ($('#padIncomeInput').value || '').trim().slice(0, 40);
-      if (!nm) { $('#padIncomeInput').focus(); showSnack('اكتب اسم الإيراد الأول', null); return; }
+      var nm = ($('#padIncomeInput').value || '').trim().slice(0, 40) || 'إيراد';
       if (pad.incId) {
         var ie2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
         if (ie2) { ie2.amount = v; ie2.item = nm; if (newTs) ie2.ts = newTs; }
