@@ -235,6 +235,10 @@
 
   /* النسخ الاحتياطية */
   .bknote{font-size:14px;color:var(--muted);margin:8px 2px 0;line-height:1.6}
+  /* الإيرادات بالبنود */
+  .incby{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+  .incrow{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;color:var(--muted);padding:3px 2px}
+  .incrow b{color:#3d5462;font-variant-numeric:tabular-nums;font-weight:700}
   /* تحويل من الجمعية */
   .mrow.tr{background:#f3f7fb;border-color:#d8e6f2}
   .mrow.tr b{color:#1f5f8b}
@@ -323,6 +327,10 @@
     <div id="itemChips" class="items"></div>
     <input class="inp" id="newItem" placeholder="بند جديد…" style="margin-top:10px" autocomplete="off">
     <button class="ghost" id="addItemBtn">ضيف البند</button>
+    <div class="lbl">بنود الإيرادات</div>
+    <div id="incItemChips" class="items"></div>
+    <input class="inp" id="newIncItem" placeholder="بند إيراد جديد…" style="margin-top:10px" autocomplete="off">
+    <button class="ghost" id="addIncItemBtn">ضيف بند الإيراد</button>
     <div class="lbl">اليوم بيبدأ الساعة</div>
     <select class="inp" id="startHourSel"></select>
     <div class="lbl">الرصيد الافتتاحي للجمعية</div>
@@ -358,6 +366,7 @@
     gamOpen: 11000,
     startHour: 9,
     items: defaultItems(),
+    incItems: ['إيراد عام'],
     current: '',
     days: {}
   };
@@ -508,7 +517,9 @@
     out.carried = typeof d.carried === 'string' ? d.carried : '';
     out.manual = (d.manual === undefined && d.carried === undefined) ? true : !!d.manual;
     out.income = Array.isArray(d.income) ? d.income.filter(function(e){ return e && typeof e === 'object'; }).map(function(e){
-      var o = { id: e.id || uid(), item: String(e.item || '').slice(0, 40), amount: Math.max(0, Math.round(Number(e.amount) || 0)), ts: Number(e.ts) || Date.now() };
+      var nmI = String(e.item || '').trim().slice(0, 40);
+      if (!nmI || nmI === 'إيراد') nmI = 'إيراد عام';
+      var o = { id: e.id || uid(), item: nmI, amount: Math.max(0, Math.round(Number(e.amount) || 0)), ts: Number(e.ts) || Date.now() };
       /* أي حقل زيادة محفوظ من نسخة قديمة (زي رقم شيفت) بنسيب زي ما هو، ومش بنعرضه */
       Object.keys(e).forEach(function(k){ if (!(k in o)) o[k] = e[k]; });
       return o;
@@ -537,12 +548,16 @@
       /* أي مفتاح قديم مش من مفاتيح الدفتر (زي حضور اتسجل في نسخة سابقة) بنحتفظ بيه
          ونرجّعه زي ما هو عند الحفظ، عشان بياناته ما تتغيرش */
       keepExtra = {};
-      var known = { v:1, shiftNames:1, items:1, gamOpen:1, startHour:1, days:1, current:1 };
+      var known = { v:1, shiftNames:1, items:1, incItems:1, gamOpen:1, startHour:1, days:1, current:1 };
       Object.keys(p).forEach(function(k){ if (!known[k]) keepExtra[k] = p[k]; });
       state.shiftNames = Array.isArray(p.shiftNames) && p.shiftNames.length === 3 ? p.shiftNames.map(function(x){ return String(x || '').slice(0, 20); }) : state.shiftNames;
       state.items = Array.isArray(p.items) && p.items.length ? p.items.map(normItem).filter(Boolean) : state.items;
       state.gamOpen = (p.gamOpen === 0 || p.gamOpen) ? Math.max(0, Math.round(Number(p.gamOpen) || 0)) : state.gamOpen;
       state.startHour = (p.startHour === 0 || p.startHour) ? Math.max(0, Math.min(23, parseInt(p.startHour, 10) || 0)) : state.startHour;
+      if (Array.isArray(p.incItems) && p.incItems.length) {
+        state.incItems = p.incItems.map(function(x){ return String(x || '').trim().slice(0, 40); }).filter(Boolean).slice(0, 60);
+        if (!state.incItems.length) state.incItems = ['إيراد عام'];
+      }
       state.days = {};
       if (p.days && typeof p.days === 'object') {
         Object.keys(p.days).forEach(function(k){ state.days[k] = normDay(p.days[k], k); });
@@ -670,6 +685,23 @@
       ttr.appendChild(el('span', null, 'تحويل من الجمعية (مش إيراد)'));
       ttr.appendChild(el('b', null, num(t.tr)));
       inc0.appendChild(ttr);
+    }
+    /* الإيرادات مقسّمة بالبنود */
+    var byItem = {}, itemNames = [];
+    (d.income || []).forEach(function(e){
+      if (e.kind === 'transfer') return;
+      if (byItem[e.item] === undefined) { byItem[e.item] = 0; itemNames.push(e.item); }
+      byItem[e.item] += e.amount;
+    });
+    if (itemNames.length > 1) {
+      var bw = el('div', 'incby');
+      itemNames.sort(function(a, b){ return byItem[b] - byItem[a]; }).forEach(function(n){
+        var r = el('div', 'incrow');
+        r.appendChild(el('span', null, n));
+        r.appendChild(el('b', null, num(byItem[n])));
+        bw.appendChild(r);
+      });
+      inc0.appendChild(bw);
     }
     $('#incCard').textContent = '';
     $('#incCard').appendChild(inc0);
@@ -843,13 +875,25 @@
   }
   function incomeNames(){
     var seen = {}, out = [];
-    ['جمعية'].forEach(function(n){ seen[n] = 1; out.push(n); });
+    function add(n){
+      n = String(n || '').trim().slice(0, 40);
+      if (!n || seen[n]) return;
+      seen[n] = 1;
+      out.push(n);
+    }
+    (state.incItems || []).forEach(add);
+    add('إيراد عام');
+    add('جمعية');
     Object.keys(state.days).sort().reverse().forEach(function(k){
-      (state.days[k].income || []).forEach(function(e){
-        if (e.item && !seen[e.item]) { seen[e.item] = 1; out.push(e.item); }
-      });
+      (state.days[k].income || []).forEach(function(e){ add(e.item); });
     });
     return out;
+  }
+  function addIncItem(n){
+    n = String(n || '').trim().slice(0, 40);
+    if (!n) return;
+    if (!Array.isArray(state.incItems)) state.incItems = [];
+    if (state.incItems.indexOf(n) < 0) state.incItems.push(n);
   }
   function renderIncomeSug(){
     var box = $('#padIncomeSug');
@@ -864,6 +908,11 @@
       b.setAttribute('data-inc-pick', n);
       box.appendChild(b);
     });
+    if (q && !names.some(function(n){ return normAr(n) === normAr(q); })) {
+      var nb = el('button', 'chip new', '＋ بند جديد: ' + q);
+      nb.setAttribute('data-inc-new', q);
+      box.appendChild(nb);
+    }
   }
   /* نحدد ارتفاع شريط البنود على قد صفّين بالظبط عشان مفيش شيب مقطوع نصّه */
   function clampItems(){
@@ -902,7 +951,8 @@
     if (pad.mode === 'start') { d.start = v; d.manual = true; d.carried = ''; }
     else if (pad.mode === 'shift') d.shifts[pad.shift] = v;
     else if (pad.mode === 'income') {
-      var nm = ($('#padIncomeInput').value || '').trim().slice(0, 40) || 'إيراد';
+      var nm = ($('#padIncomeInput').value || '').trim().slice(0, 40) || 'إيراد عام';
+      addIncItem(nm);
       if (pad.incId) {
         var ie2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
         if (ie2) { ie2.amount = v; ie2.item = nm; if (newTs) ie2.ts = newTs; }
@@ -1035,7 +1085,22 @@
     sel.value = String(state.startHour);
     $('#gamOpenInp').value = String(state.gamOpen || 0);
     drawItemChips();
+    drawIncItemChips();
     pushOverlay('setOverlay');
+  }
+  function drawIncItemChips(){
+    var box = $('#incItemChips');
+    if (!box) return;
+    box.textContent = '';
+    (state.incItems || []).forEach(function(name, i){
+      var row = el('div', 'irow');
+      row.appendChild(el('span', 'iname', name));
+      var del = el('button', 'idel', '✕');
+      del.setAttribute('data-del-inc-item', String(i));
+      row.appendChild(del);
+      box.appendChild(row);
+    });
+    if (!(state.incItems || []).length) box.appendChild(el('div', 'empty-line', 'مفيش بنود. ضيف واحد تحت.'));
   }
   function drawItemChips(){
     var box = $('#itemChips');
@@ -1209,6 +1274,22 @@
       save(); drawItemChips();
       return;
     }
+
+    var dii = t.closest ? t.closest('[data-del-inc-item]') : null;
+    if (dii) {
+      var idxI = parseInt(dii.getAttribute('data-del-inc-item'), 10);
+      (state.incItems || []).splice(idxI, 1);
+      if (!state.incItems.length) state.incItems = ['إيراد عام'];
+      save(); drawIncItemChips();
+      return;
+    }
+
+    var ipn = t.closest ? t.closest('[data-inc-new]') : null;
+    if (ipn) {
+      $('#padIncomeInput').value = ipn.getAttribute('data-inc-new');
+      renderIncomeSug();
+      return;
+    }
   });
 
   $('#padSearch').addEventListener('input', function(){ enterBrowse(); renderPadItems(); });
@@ -1290,6 +1371,14 @@
   $('#setBtn').addEventListener('click', openSettings);
   $('#setClose').addEventListener('click', closeSettings);
   $('#setOverlay').addEventListener('click', function(ev){ if (ev.target === $('#setOverlay')) closeSettings(); });
+  $('#addIncItemBtn').addEventListener('click', function(){
+    var v = ($('#newIncItem').value || '').trim().slice(0, 40);
+    if (!v) { try { $('#newIncItem').focus(); } catch (e) {} return; }
+    addIncItem(v);
+    $('#newIncItem').value = '';
+    save(); drawIncItemChips();
+    showSnack('اتضاف بند الإيراد: ' + v, null);
+  });
   $('#addItemBtn').addEventListener('click', function(){
     var v = ($('#newItem').value || '').trim().slice(0, 40);
     if (!v) return;
