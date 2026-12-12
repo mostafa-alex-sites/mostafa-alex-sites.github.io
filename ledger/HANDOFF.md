@@ -11,7 +11,18 @@ One user, on his own phone (installed APK or the home-screen link). No server, n
 - The APK is a small WebView wrapper around `assets/www/index.html` + `assets/www/sw.js`.
 
 ## Data model, in plain words
-- Everything is one JSON blob in `localStorage['ledger.v1']` on the device. Nothing leaves the phone.
+- Everything is one JSON blob on the device. Nothing leaves the phone.
+- Storage (v3.3+): IndexedDB database `ledger-db` is the primary copy (`kv` store, key `state`, `{json, at}`);
+  `localStorage['ledger.v1']` + `ledger.v1.at` stay as a fast mirror and are still the boot path. On boot the
+  newer of the two wins, so clearing localStorage alone loses nothing. If the browser has no IndexedDB the
+  app keeps working on localStorage alone.
+- Backups (v3.3+): same database, `backups` store — last 12 auto snapshots (one per 2 min at most), last 7
+  daily snapshots (taken when the app opens), last 3 pre-restore snapshots. Pruned automatically.
+- Export/import (v3.3+): settings sheet → «نسخة احتياطية (ملف)» / «استرجاع من ملف». File shape is
+  `{app,name,kind:'backup',v,exportedAt,data}`; import accepts that envelope or a bare state object, shows
+  what is inside, asks for confirmation, snapshots the current data first, then reloads.
+- In the APK the same two buttons go through `AndroidBridge` (SAF create-document / open-document) so the
+  file lands where he chooses (Downloads); on the web they use a normal download and a file picker.
 - Top level: `shiftNames` (3), `gamOpen` (opening جمعية balance, 11,000), `startHour` (9), `items` (the 33 expense items), `days` keyed `YYYY-MM-DD`, `current`.
 - A day is `{start, income[], shifts[3], expenses[]}`; a movement is `{id, item, amount, ts}`. فاضل = (start + income) + sum(shifts) − sum(expenses).
 - Day boundary is 9 AM: anything logged before 09:00 counts on the previous day, so a close as late as 5 AM still lands on the right day. Editable in settings.
@@ -35,7 +46,11 @@ One user, on his own phone (installed APK or the home-screen link). No server, n
 1.0 first ledger with the big keypad · 1.1 the 33 items · 1.2 income list, fixed keypad · 1.3 item search · 1.4 جمعية totals · 1.5 جمعية opening 11,000 + balance · 1.6 9 AM day start · 1.7 جمعية in both directions · 1.8 edit/delete any movement, رجوع in every sheet · 1.9 clean edit pad + hardware back · 2.0 live item suggestions, all-items list, keyboard-aware sheet · 3.0 attendance section added · 3.1 bottom bar auto-hides and dismisses · 3.2 attendance removed again: the 2.0 ledger plus the 3.1 bar. (A v4.0 employees build existed locally and was never published.)
 
 ## Building the APK
-- Needs the Android SDK, a JDK, and the signing key.
+- Needs build-tools r34 + platform-33 `android.jar` (no full SDK), `ecj` instead of javac, and the signing key.
+- Java: `src/com/mostafa/ledger/MainActivity.java` — WebView wrapper, `assets/www/*` served through
+  `shouldInterceptRequest` for `https://ledger.local/*`, `onBackPressed` → `history.back()`, and an
+  `AndroidBridge` (`saveFile`, `pickFile`) for the backup/restore file dialogs. Keep the bridge defensive:
+  every handler is wrapped in try/catch so a failure can only break the file dialog, never the app.
 - Signing key: `dawaya.jks`, alias `dawaya`, certificate SHA-256 `F4:28:4A:42:09:EB:23:C2:62:C7:AC:32:91:49:3F:DB:CF:1D:54:D6:00:76:7D:E4:2B:E1:FB:42:8B:E5:FE:AF`.
 - Where the key is kept: the user's own Google Drive, in a private folder named `Ledger app signing key` (owner-only, not shared). The keystore password is in his vault. Neither the key nor its password belongs in this repo.
 - Keep that key: without it a new APK will not install over the installed one, and the user would have to uninstall and lose his ledger data.
