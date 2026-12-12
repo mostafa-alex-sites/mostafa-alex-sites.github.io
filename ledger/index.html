@@ -494,11 +494,14 @@
     base.setHours(Math.min(23, parseInt(m[1], 10)), Math.min(59, parseInt(m[2], 10)), 0, 0);
     return base.getTime();
   }
-  function blankDay(k){ return { date: k, start: 0, income: [], shifts: [0, 0, 0], expenses: [] }; }
+  function blankDay(k){ return { date: k, start: 0, income: [], shifts: [0, 0, 0], expenses: [], carried: '', manual: false }; }
   function normDay(d, k){
     var out = blankDay(k);
     if (!d) return out;
     out.start = Math.max(0, Math.round(Number(d.start) || 0));
+    /* أي يوم اتسجل قبل التحديث ده بنعتبره بإيده: ما بنعيدش حساب أي يوم قفل خلاص */
+    out.carried = typeof d.carried === 'string' ? d.carried : '';
+    out.manual = (d.manual === undefined && d.carried === undefined) ? true : !!d.manual;
     out.income = Array.isArray(d.income) ? d.income.filter(function(e){ return e && typeof e === 'object'; }).map(function(e){
       var o = { id: e.id || uid(), item: String(e.item || '').slice(0, 40), amount: Math.max(0, Math.round(Number(e.amount) || 0)), ts: Number(e.ts) || Date.now() };
       /* أي حقل زيادة محفوظ من نسخة قديمة (زي رقم شيفت) بنسيب زي ما هو، ومش بنعرضه */
@@ -549,11 +552,14 @@
     return JSON.stringify(out);
   }
   function save(){
-    try { storeWrite(buildJson()); } catch (e) {}
+    try {
+      syncCarry();
+      storeWrite(buildJson());
+    } catch (e) {}
   }
   function day(){
     var k = state.current || todayKey();
-    if (!state.days[k]) { state.days[k] = blankDay(k); save(); }
+    if (!state.days[k]) { state.days[k] = blankDay(k); applyCarry(k); save(); }
     state.current = k;
     return state.days[k];
   }
@@ -576,6 +582,33 @@
     return { shifts: shifts, exp: exp, inc: inc, left: left, net: left + shifts - exp };
   }
 
+  /* ---------- ترحيل الفاضل من يوم للي بعده ----------
+     رصيد بداية اليوم الجديد = فاضل آخر يوم مسجّل قبله، أوتوماتيك.
+     أي يوم هو كتب رصيد بدايته بإيده (أو اتسجل قبل التحديث ده) بنسيبه زي ما هو،
+     والترحيل بيكمل من قيمته هو. مفيش أي يوم قديم بيتحسب تاني. */
+  function prevKeyOf(k){
+    var ks = Object.keys(state.days).filter(function(x){ return x < k; }).sort();
+    return ks.length ? ks[ks.length - 1] : '';
+  }
+  function applyCarry(k){
+    var d = state.days[k];
+    if (!d || d.manual) return false;
+    var pk = prevKeyOf(k);
+    if (!pk) return false;
+    var want = totals(state.days[pk]).net;
+    if (d.start === want && d.carried === pk) return false;
+    d.start = want;
+    d.carried = pk;
+    return true;
+  }
+  function syncCarry(){
+    var changed = false;
+    Object.keys(state.days).sort().forEach(function(k){
+      if (applyCarry(k)) changed = true;
+    });
+    return changed;
+  }
+
   /* ---------- الرسم ---------- */
   function render(){
     var d = day();
@@ -588,6 +621,9 @@
     var c1 = el('div', 'card');
     c1.appendChild(el('div', 'card-title', 'بداية اليوم'));
     c1.appendChild(moneyRow('رصيد بداية اليوم', d.start, 'start'));
+    if (d.carried && state.days[d.carried]) {
+      c1.appendChild(el('div', 'empty-line', 'مرحّل أوتوماتيك من فاضل ' + dayLabel(d.carried)));
+    }
     var tt = el('div', 'mrow total');
     tt.appendChild(el('span', null, 'إجمالي اللي على الشمال'));
     tt.appendChild(el('b', null, num(t.left)));
@@ -838,7 +874,7 @@
     var v = pad.value ? parseInt(pad.value, 10) : 0;
     if (isNaN(v)) v = 0;
     var newTs = pad.ts ? dayTsFromInput(pad.dayKey, $('#padTime').value) : 0;
-    if (pad.mode === 'start') d.start = v;
+    if (pad.mode === 'start') { d.start = v; d.manual = true; d.carried = ''; }
     else if (pad.mode === 'shift') d.shifts[pad.shift] = v;
     else if (pad.mode === 'income') {
       var nm = ($('#padIncomeInput').value || '').trim().slice(0, 40) || 'إيراد';
