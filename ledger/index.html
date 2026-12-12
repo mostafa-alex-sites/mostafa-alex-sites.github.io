@@ -815,15 +815,16 @@
     $('#padIncomeName').hidden = (mode !== 'income');
     exitBrowse();
     if (mode === 'income') renderIncomeSug(); else $('#padIncomeSug').hidden = true;
+    $('#quickGam').hidden = (mode !== 'expense' || !!pad.expId);
+    $('#padSearch').value = '';
+    renderPadItems();
+    drawPadValue();
+    /* التحويل: نظهر رصيد الجمعية تحت المبلغ (renderPadItems بيخفيه لباقي الأنواع) */
     if (mode === 'transfer') {
       var curT = $('#padCurrent');
       if (curT) { curT.hidden = false; }
       drawPadValue();
     }
-    $('#quickGam').hidden = (mode !== 'expense' || !!pad.expId);
-    $('#padSearch').value = '';
-    renderPadItems();
-    drawPadValue();
     pushOverlay('padOverlay');
   }
   function closePad(){
