@@ -815,6 +815,11 @@
     $('#padIncomeName').hidden = (mode !== 'income');
     exitBrowse();
     if (mode === 'income') renderIncomeSug(); else $('#padIncomeSug').hidden = true;
+    if (mode === 'transfer') {
+      var curT = $('#padCurrent');
+      if (curT) { curT.hidden = false; }
+      drawPadValue();
+    }
     $('#quickGam').hidden = (mode !== 'expense' || !!pad.expId);
     $('#padSearch').value = '';
     renderPadItems();
@@ -932,6 +937,24 @@
   }
   function drawPadValue(){
     $('#padVal').textContent = pad.value ? Number(pad.value).toLocaleString('en-US') : '0';
+    if (pad.mode === 'transfer') {
+      var cur = $('#padCurrent');
+      if (cur && !cur.hidden) {
+        var v0 = pad.value ? (parseInt(pad.value, 10) || 0) : 0;
+        var base = transferBase();
+        cur.textContent = 'رصيد الجمعية: ' + num(base) + (v0 ? ' → ' + num(base - v0) : '');
+      }
+    }
+  }
+  /* رصيد الجمعية قبل الحركة الحالية (بنرجّع مبلغ التحويل لو بنعدّل واحد موجود) */
+  function transferBase(){
+    var bal = (state.gamOpen || 0) + gamTotal();
+    if (pad.incId) {
+      var d0 = padDay();
+      var e0 = (d0.income || []).filter(function(x){ return x.id === pad.incId; })[0];
+      if (e0) bal += e0.amount;
+    }
+    return bal;
   }
   function buildKeys(){
     var box = $('#padKeys');
@@ -963,12 +986,14 @@
       }
     }
     else if (pad.mode === 'transfer') {
-      if (pad.incId) {
-        var te2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
-        if (te2) { te2.amount = v; te2.kind = 'transfer'; te2.item = 'تحويل من الجمعية'; if (newTs) te2.ts = newTs; }
-      } else {
-        d.income.push({ id: uid(), item: 'تحويل من الجمعية', amount: v, ts: Date.now(), kind: 'transfer' });
+      var base = transferBase();
+      if (base - v < 0) {
+        askConfirm('رصيد الجمعية مش كفاية',
+          'الجمعية فيها ' + num(base) + '، وهنسحب ' + num(v) + ' — يعني هتبقى ' + num(base - v) + '. متأكد؟',
+          'أيوه، كمّل', function(){ doSaveTransfer(v); });
+        return;
       }
+      doSaveTransfer(v);
     }
     else if (pad.mode === 'expense') {
       if (!pad.item) { showSnack('اختار البند الأول', null); return; }
@@ -978,6 +1003,22 @@
       } else {
         d.expenses.push({ id: uid(), item: pad.item, amount: v, ts: Date.now() });
       }
+    }
+    save();
+    closePad();
+    render();
+    refreshMov();
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+  }
+
+  function doSaveTransfer(v){
+    var d = padDay();
+    var newTs = pad.ts ? dayTsFromInput(pad.dayKey, $('#padTime').value) : 0;
+    if (pad.incId) {
+      var te2 = d.income.filter(function(e){ return e.id === pad.incId; })[0];
+      if (te2) { te2.amount = v; te2.kind = 'transfer'; te2.item = 'تحويل من الجمعية'; if (newTs) te2.ts = newTs; }
+    } else {
+      d.income.push({ id: uid(), item: 'تحويل من الجمعية', amount: v, ts: Date.now(), kind: 'transfer' });
     }
     save();
     closePad();
@@ -1296,8 +1337,8 @@
 
   $('#padSearch').addEventListener('input', function(){ enterBrowse(); renderPadItems(); });
   $('#padSearch').addEventListener('focus', function(){ enterBrowse(); renderPadItems(); });
-  $('#padIncomeInput').addEventListener('input', function(){ enterBrowse(); renderIncomeSug(); });
-  $('#padIncomeInput').addEventListener('focus', function(){ enterBrowse(); renderIncomeSug(); });
+  $('#padIncomeInput').addEventListener('input', function(){ renderIncomeSug(); });
+  $('#padIncomeInput').addEventListener('focus', function(){ renderIncomeSug(); });
   $('#padAllItems').addEventListener('click', function(){
     if (inBrowse()) {
       exitBrowse();
