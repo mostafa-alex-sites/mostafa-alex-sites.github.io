@@ -877,7 +877,8 @@
     var seen = {}, out = [];
     function add(n){
       n = String(n || '').trim().slice(0, 40);
-      if (!n || seen[n]) return;
+      /* التحويل مش بند إيراد: بيتسجل من زراره هو */
+      if (!n || n === 'تحويل من الجمعية' || seen[n]) return;
       seen[n] = 1;
       out.push(n);
     }
