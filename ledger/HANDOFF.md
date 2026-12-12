@@ -24,7 +24,9 @@ One user, on his own phone (installed APK or the home-screen link). No server, n
 - In the APK the same two buttons go through `AndroidBridge` (SAF create-document / open-document) so the
   file lands where he chooses (Downloads); on the web they use a normal download and a file picker.
 - Top level: `shiftNames` (3), `gamOpen` (opening جمعية balance, 11,000), `startHour` (9), `items` (the 33 expense items), `days` keyed `YYYY-MM-DD`, `current`.
-- A day is `{start, income[], shifts[3], expenses[]}`; a movement is `{id, item, amount, ts}`. فاضل = (start + income) + sum(shifts) − sum(expenses).
+- A day is `{start, income[], shifts[3], expenses[], carried, manual}`; a movement is `{id, item, amount, ts}`. فاضل = (start + income) + sum(shifts) − sum(expenses).
+- Opening balance carries by itself (v3.3.2): when the app creates a new day, `start` = the previous recorded day's فاضل, `carried` = that day's key, `manual` = false, and the start card shows «مرحّل أوتوماتيك من فاضل …». `syncCarry()` runs inside `save()` so a change to a past day moves the carried balance forward through every later auto-carried day. Typing the opening balance by hand sets `manual: true` and stops the carry for that day. **Days saved before v3.3.2 are marked `manual: true` on load and are never recomputed** — do not weaken that rule.
+- Income name is optional (v3.3.1): the pad prefills «إيراد» and an empty name falls back to it, so «احفظ» never refuses an income.
 - Day boundary is 9 AM: anything logged before 09:00 counts on the previous day, so a close as late as 5 AM still lands on the right day. Editable in settings.
 - The three shifts are three plain amounts typed per day. A shift is only a tag, never a gate.
 - جمعية works both ways: as an expense it raises the جمعية balance and lowers فاضل; as income (borrowing) it lowers the balance and raises فاضل. Balance = 11,000 opening + expense-جمعية − income-جمعية.
