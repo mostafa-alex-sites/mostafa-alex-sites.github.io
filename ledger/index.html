@@ -251,8 +251,9 @@
   .mrow.dep b{color:#15803d}
   /* شفت المصروف */
   .shtag{
-    flex:none;font-style:normal;font-size:12px;font-weight:800;color:var(--accent-d);
-    background:var(--accent-soft);border-radius:8px;padding:2px 7px;white-space:nowrap;
+    flex:none;font-style:normal;font-size:11.5px;font-weight:800;color:var(--accent-d);
+    background:var(--accent-soft);border-radius:8px;padding:2px 6px;white-space:nowrap;
+    max-width:92px;overflow:hidden;text-overflow:ellipsis;
   }
   .shtag.none{background:#f0f3f5;color:var(--muted)}
   .shiftsel{flex:none;display:block}
@@ -868,7 +869,8 @@
   /* علامة الشفت على صف المصروف */
   function shiftTagEl(e){
     var i = shiftIdx(e);
-    return el('i', 'shtag' + (i === null ? ' none' : ''), i === null ? 'بدون شفت' : shiftNameOf(i));
+    /* الاسم القصير (من غير كلمة «شفت») عشان اسم البند والوقت يفضلوا باينين */
+    return el('i', 'shtag' + (i === null ? ' none' : ''), i === null ? 'بدون شفت' : shiftChipLabel(i));
   }
   /* تلات أزرار الشفت جوه لوحة المصروف: دوسة واحدة تغيّر */
   function renderShiftSel(){
