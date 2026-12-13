@@ -11,7 +11,7 @@ He uses it during his shift, on the phone, with one hand, sometimes at 2 AM.
 - Source: this folder (`index.html`, `sw.js`, `manifest.webmanifest`, icons). Pushing to `main` publishes the repo
   root; GitHub Pages takes ~30–60 s.
 - The APK is a small WebView wrapper around `assets/www/index.html` + `assets/www/sw.js`.
-- Current version: **3.3.4** (APK `versionCode 20`). `CACHE` in `sw.js` is `ledger-v19`.
+- Current version: **3.3.5** (APK `versionCode 21`). `CACHE` in `sw.js` is `ledger-v20`.
 
 ## Storage on the device (v3.3+)
 - Everything is one JSON blob on the device. Nothing leaves the phone.
@@ -55,6 +55,11 @@ So a transfer of X counts **exactly once**: `+X` in الفاضل (the cash is in
 and it never touches «إجمالي الإيرادات». A deposit into the pool is an ordinary **expense** with item «جمعية»:
 `−X` in الفاضل and `+X` in رصيد الجمعية, again once. Borrowing from the pool the old way (an income with item
 «جمعية») still works and behaves like a transfer.
+
+- v3.3.5 gives that deposit its own button, «＋ إيداع في الجمعية», directly under «⇄ تحويل من الجمعية» in the income
+  card (`pad.mode === 'deposit'`). It only writes `{item:'جمعية', amount, ts}` into `expenses` — the same row the
+  documented rule already counts — and prints the pool before → after while typing. It changes no formula and no
+  existing row: totals of days recorded before v3.3.5 stay exactly as they were.
 
 - A transfer is **not blocked** when it exceeds the pool: the pad shows «رصيد الجمعية: 13,000 → 8,000» live and a
   confirm appears before the pool would go below zero («الجمعية فيها 12,000 وهنسحب 20,000 يعني هتبقى -8,000»).
@@ -127,6 +132,14 @@ and it never touches «إجمالي الإيرادات». A deposit into the poo
   - the transfer pad prints the pool balance and what it becomes while typing, and confirms before the pool goes
     below zero.
   - no more prefill of the income name (empty → «إيراد عام»).
+- **3.3.5** the جمعية confusion he hit on Dec 13: he put 12,000 back into the pool as an expense with a new item
+  «مردود من الجمعية», the pool stayed at 1,000 because the rule reads the item name literally.
+  - «＋ إيداع في الجمعية» button next to the transfer button; same pad, same confirm style, no confirm needed
+    (a deposit cannot overdraw).
+  - typing an expense item that contains «جمعية» and is not «جمعية» shows a green inline hint and a one-tap chip
+    that switches the item to «جمعية»; «＋ بند جديد» still works, nothing is blocked.
+  - saving such an item shows a snack «حوّله لإيداع» that converts that row to «جمعية» in one tap.
+  - «جمعية» expense rows are tinted green in the expense list and in the day's movements, like transfers are blue.
 
 ## Building and shipping the APK
 - Toolchain (no full Android SDK needed, no javac — the box has a JRE only):
