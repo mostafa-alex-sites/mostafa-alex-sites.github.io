@@ -1,5 +1,5 @@
 /* دفتر الصيدلية — تخزين أوفلاين بسيط */
-var CACHE = 'ledger-v19';
+var CACHE = 'ledger-v20';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {

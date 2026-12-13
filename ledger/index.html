@@ -243,6 +243,12 @@
   .mrow.tr{background:#f3f7fb;border-color:#d8e6f2}
   .mrow.tr b{color:#1f5f8b}
   .addline.tr{background:#f3f7fb;border-color:#d8e6f2;color:#1f5f8b}
+  /* إيداع في الجمعية */
+  .addline.dep{background:#f2fbf5;border-color:#cfe9d8;color:#15803d}
+  .gamhint{flex:1 1 100%;font-size:13.5px;line-height:1.5;color:#15803d;background:#f2fbf5;border:1px solid #cfe9d8;border-radius:11px;padding:7px 10px}
+  .chip.dep{background:#f2fbf5;border-color:#b7e0c6;color:#15803d}
+  .mrow.dep{background:#f2fbf5;border-color:#cfe9d8}
+  .mrow.dep b{color:#15803d}
 </style>
 </head>
 <body>
@@ -460,6 +466,9 @@
   function clock(ts){ var d = new Date(ts), h = d.getHours(), m = d.getMinutes(), ap = h < 12 ? 'ص' : 'م', hh = h % 12; if (hh === 0) hh = 12; return hh + ':' + pad2(m) + ' ' + ap; }
 
   function padDay(){ return state.days[pad.dayKey] || day(); }
+  /* بند الجمعية بالحرف: الرصيد بيتعرف من الاسم ده بس */
+  var GAM_ITEM = 'جمعية';
+  function isGamName(v){ return normAr(v).indexOf(normAr(GAM_ITEM)) >= 0; }
   /* مطابقة عربية مرنة: تشكيل/تطويل واختلاف الهمزات مش بيفرقوا */
   function normAr(v){
     return String(v || '').toLowerCase()
@@ -676,6 +685,10 @@
     var addTr = el('button', 'addline tr', '⇄ تحويل من الجمعية');
     addTr.setAttribute('data-add-transfer', '1');
     inc0.appendChild(addTr);
+    /* الإيداع في الجمعية: مصروف ببند «جمعية» — بيرجّع الفلوس للرصيد */
+    var addDep = el('button', 'addline dep', '＋ إيداع في الجمعية');
+    addDep.setAttribute('data-add-deposit', '1');
+    inc0.appendChild(addDep);
     var ti = el('div', 'mrow total');
     ti.appendChild(el('span', null, 'إجمالي الإيرادات'));
     ti.appendChild(el('b', null, num(t.incOnly)));
@@ -731,7 +744,7 @@
       c3.appendChild(el('div', 'empty-line', 'لسه مفيش مصاريف النهاردة.'));
     } else {
       d.expenses.slice().reverse().forEach(function(e){
-        var row = el('button', 'mrow');
+        var row = el('button', 'mrow' + (e.item === GAM_ITEM ? ' dep' : ''));
         row.setAttribute('data-edit-exp', e.id);
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
         var isIn = typeOf(e.item) === 'in';
@@ -804,6 +817,10 @@
         pad.item = pad.item || (state.items[0] ? state.items[0].name : '');
       }
     }
+    if (mode === 'deposit') {
+      title = 'إيداع في الجمعية';
+      pad.item = GAM_ITEM;
+    }
     pad.value = startVal ? String(startVal) : '';
     $('#padTitle').textContent = title;
     $('#padDelete').hidden = !((mode === 'expense' && pad.expId) || ((mode === 'income' || mode === 'transfer') && pad.incId));
@@ -819,8 +836,8 @@
     $('#padSearch').value = '';
     renderPadItems();
     drawPadValue();
-    /* التحويل: نظهر رصيد الجمعية تحت المبلغ (renderPadItems بيخفيه لباقي الأنواع) */
-    if (mode === 'transfer') {
+    /* التحويل والإيداع: نظهر رصيد الجمعية تحت المبلغ (renderPadItems بيخفيه لباقي الأنواع) */
+    if (mode === 'transfer' || mode === 'deposit') {
       var curT = $('#padCurrent');
       if (curT) { curT.hidden = false; }
       drawPadValue();
@@ -835,6 +852,11 @@
     var cur = $('#padCurrent');
     var sw = $('#padSearchWrap');
     box.textContent = '';
+    if (pad.mode === 'deposit') {
+      box.hidden = true; sw.hidden = true; cur.hidden = false;
+      cur.textContent = 'البند: جمعية';
+      return;
+    }
     if (pad.mode !== 'expense') { box.hidden = true; cur.hidden = true; sw.hidden = true; return; }
     box.hidden = false;
     cur.hidden = false;
@@ -853,6 +875,13 @@
       box.appendChild(b);
     }
     if (browsing || q) {
+      /* اسم فيه «جمعية» ومش بند «جمعية»: ننبهه إن الإيداع بيتسجل ببند «جمعية» ونديله دوسة واحدة */
+      if (q && isGamName(q) && normAr(q) !== normAr(GAM_ITEM)) {
+        box.appendChild(el('div', 'gamhint', 'الإيداع في الجمعية بيتسجل ببند «جمعية» عشان رصيدها يزيد. أي بند تاني مش بيلمس رصيد الجمعية.'));
+        var gb = el('button', 'chip dep', '＋ إيداع في الجمعية (بند «جمعية»)');
+        gb.setAttribute('data-use-gam', '1');
+        box.appendChild(gb);
+      }
       var list = q ? state.items.filter(function(it){ return matches(it.name, q); }) : state.items.slice();
       if (q) {
         list = list.slice().sort(function(a, b){
@@ -941,12 +970,13 @@
   }
   function drawPadValue(){
     $('#padVal').textContent = pad.value ? Number(pad.value).toLocaleString('en-US') : '0';
-    if (pad.mode === 'transfer') {
+    if (pad.mode === 'transfer' || pad.mode === 'deposit') {
       var cur = $('#padCurrent');
       if (cur && !cur.hidden) {
         var v0 = pad.value ? (parseInt(pad.value, 10) || 0) : 0;
         var base = transferBase();
-        cur.textContent = 'رصيد الجمعية: ' + num(base) + (v0 ? ' → ' + num(base - v0) : '');
+        var after = pad.mode === 'deposit' ? base + v0 : base - v0;
+        cur.textContent = 'رصيد الجمعية: ' + num(base) + (v0 ? ' → ' + num(after) : '');
       }
     }
   }
@@ -973,6 +1003,7 @@
   /* ---------- الحفظ ---------- */
   function savePad(){
     var d = padDay();
+    var newExp = null;
     var v = pad.value ? parseInt(pad.value, 10) : 0;
     if (isNaN(v)) v = 0;
     var newTs = pad.ts ? dayTsFromInput(pad.dayKey, $('#padTime').value) : 0;
@@ -999,13 +1030,18 @@
       }
       doSaveTransfer(v);
     }
+    else if (pad.mode === 'deposit') {
+      /* الإيداع في الجمعية = مصروف ببند «جمعية» بالظبط (ده اللي بيزوّد الرصيد) */
+      d.expenses.push({ id: uid(), item: GAM_ITEM, amount: v, ts: Date.now() });
+    }
     else if (pad.mode === 'expense') {
       if (!pad.item) { showSnack('اختار البند الأول', null); return; }
       if (pad.expId) {
         var ex = d.expenses.filter(function(e){ return e.id === pad.expId; })[0];
         if (ex) { ex.amount = v; ex.item = pad.item; if (newTs) ex.ts = newTs; }
       } else {
-        d.expenses.push({ id: uid(), item: pad.item, amount: v, ts: Date.now() });
+        newExp = { id: uid(), item: pad.item, amount: v, ts: Date.now() };
+        d.expenses.push(newExp);
       }
     }
     save();
@@ -1013,6 +1049,14 @@
     render();
     refreshMov();
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+    /* بند جديد فيه «جمعية» ومش بند «جمعية»: الرصيد مش هيتحرك — نقوله ونديله دوسة واحدة تحوّله */
+    if (newExp && isGamName(newExp.item) && normAr(newExp.item) !== normAr(GAM_ITEM)) {
+      showSnack('«' + newExp.item + '» مش بند «جمعية»، فرصيد الجمعية مش هيزيد. تحوّله لإيداع في الجمعية؟', function(){
+        newExp.item = GAM_ITEM;
+        save(); render(); refreshMov();
+        showSnack('بقى إيداع في الجمعية', null);
+      }, 'حوّله لإيداع');
+    }
   }
 
   function doSaveTransfer(v){
@@ -1096,7 +1140,7 @@
     if (exps.length) {
       list.appendChild(el('div', 'movsec', 'مصاريف · ' + exps.length + ' بند'));
       exps.forEach(function(e){
-        var row = el('button', 'mrow');
+        var row = el('button', 'mrow' + (e.item === GAM_ITEM ? ' dep' : ''));
         row.setAttribute('data-edit-exp-day', k + '|' + e.id);
         row.appendChild(el('span', null, e.item + ' · ' + clock(e.ts)));
         row.appendChild(el('b', null, num(e.amount)));
@@ -1167,11 +1211,12 @@
 
   /* ---------- توست ---------- */
   var snackTimer = null;
-  function showSnack(text, undo){
+  function showSnack(text, undo, label){
     var sn = $('#snack');
     $('#snackText').textContent = text;
     sn.hidden = false;
     var btn = $('#snackUndo');
+    btn.textContent = label || 'تراجع';
     btn.hidden = !undo;
     btn.onclick = function(ev){ if (ev) ev.stopPropagation(); if (undo) undo(); hideSnack(); };
     /* دوسة على الشريط نفسه تقفله، وبيقفل لوحده بعد ٤ ثواني عشان ما يغطيش الدفتر */
@@ -1223,6 +1268,19 @@
 
     var at = t.closest ? t.closest('[data-add-transfer]') : null;
     if (at) { openPad('transfer', {}); return; }
+
+    var adp = t.closest ? t.closest('[data-add-deposit]') : null;
+    if (adp) { openPad('deposit', {}); return; }
+
+    var ug = t.closest ? t.closest('[data-use-gam]') : null;
+    if (ug) {
+      pad.item = GAM_ITEM;
+      $('#padSearch').value = '';
+      exitBrowse();
+      try { $('#padSearch').blur(); } catch (e) {}
+      renderPadItems();
+      return;
+    }
 
     var ei = t.closest ? t.closest('[data-edit-inc]') : null;
     if (ei) {
