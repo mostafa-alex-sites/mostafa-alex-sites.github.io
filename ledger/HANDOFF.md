@@ -11,7 +11,7 @@ He uses it during his shift, on the phone, with one hand, sometimes at 2 AM.
 - Source: this folder (`index.html`, `sw.js`, `manifest.webmanifest`, icons). Pushing to `main` publishes the repo
   root; GitHub Pages takes ~30–60 s.
 - The APK is a small WebView wrapper around `assets/www/index.html` + `assets/www/sw.js`.
-- Current version: **3.3.5** (APK `versionCode 21`). `CACHE` in `sw.js` is `ledger-v20`.
+- Current version: **3.3.6** (APK `versionCode 22`). `CACHE` in `sw.js` is `ledger-v21`.
 
 ## Storage on the device (v3.3+)
 - Everything is one JSON blob on the device. Nothing leaves the phone.
@@ -36,6 +36,10 @@ He uses it during his shift, on the phone, with one hand, sometimes at 2 AM.
   `{name,type}`), `incItems` (income item names), `days` keyed `YYYY-MM-DD`, `current`.
 - A day: `{date, start, income[], shifts[3], expenses[], carried, manual}`.
 - A movement: `{id, item, amount, ts}`; an income row may also carry `kind: 'transfer'`.
+- An **expense** row may carry `shf: 0 | 1 | 2` — the shift index it belongs to (v3.3.6). Nothing else
+  stores a shift. An expense without a valid `shf` is «بدون شفت» (all rows written before v3.3.6, and any
+  row he never tagged). The old `sh` field that v3.0 attendance left on some rows is **not** read as a
+  shift; only `shf` is, and only when it is exactly 0, 1 or 2.
 - Unknown keys are preserved (`keepExtra` in `load()`/`save()`): never strip fields from his stored JSON, and never
   rewrite his data on load.
 
@@ -67,6 +71,29 @@ and it never touches «إجمالي الإيرادات». A deposit into the poo
 - If the same money was recorded twice (a transfer plus a converted row), the fix is deleting one row by hand —
   there is no automatic de-duplication.
 
+## المصاريف على الشفتات (v3.3.6)
+- The shifts have **no times**. He said it plainly: «الشفتات ملهاش مواعيد». Nothing is derived from the
+  clock or from `startHour` — `startHour` only decides where the day starts. The three names
+  (`shiftNames`) are labels, nothing more.
+- Every expense carries a shift, chosen by him: three chips (مورنينج / إيفنينج / نايت) sit above the item
+  strip in the expense pad and in the deposit pad, one tap changes it. The pad's default is **the last
+  shift he used today** (the `shf` of the newest tagged expense in that day), and شفت مورنينج for the first
+  movement of a day. Nothing is auto-assigned by time.
+- The chips print the name without the leading «شفت » so all three fit on one row on a 390 px screen;
+  the stored name is untouched.
+- Editing an expense shows its own tag; a row that has none opens with **nothing selected** and stays
+  untagged unless he picks a shift. Tagging a legacy row changes no total.
+- The shifts card now prints, under each shift: its sales (`d.shifts[i]`, unchanged), **مصاريف الشفت**
+  (the sum of that shift's tagged expenses) and **صافي الشفت** (sales − that shift's expenses). Under the
+  total it prints «مصاريف من غير شفت (قديمة)» when untagged expenses exist, so the numbers reconcile with
+  إجمالي المصاريف. Nothing in `totals()` changed: الفاضل, إجمالي الإيرادات, إجمالي المصاريف and the جمعية
+  rule are exactly as they were, and the day total is not the sum of the shift nets.
+- A جمعية deposit is an ordinary expense, so it is tagged like any other expense and counts in its
+  shift's expenses. Transfers are income and carry no shift.
+- Shift names migrate once: if the stored names are still exactly the old defaults (شيفت 1/2/3) they are
+  replaced by شفت مورنينج/شفت إيفنينج/شفت نايت on load; a name he typed himself is never overwritten.
+  Rows store the shift **index**, not its name, so renaming a shift relabels every row and breaks nothing.
+
 ## Day boundary and the carried opening balance
 - The day starts at 9 AM (`startHour`): anything logged before 09:00 counts on the previous day, so a close as late
   as 5 AM still lands on the right day. Editable in settings.
@@ -85,6 +112,10 @@ and it never touches «إجمالي الإيرادات». A deposit into the poo
 - Every income carries an item. An empty name, or the old placeholder «إيراد», is stored as **«إيراد عام»** so old
   rows are never lost. `incomeNames()` skips «تحويل من الجمعية» — a transfer is not an item.
 - The income card prints a per-item breakdown under the total when a day has more than one item.
+
+- Overlay stacking (v3.3.6): `pushOverlay` sets `z-index: 40 + stack.length` on the sheet it opens, so the
+  number pad opened from «الأيام → تعديل» sits above the sheet that opened it (before this it rendered
+  underneath and the keypad was unreachable). Confirm dialogs (`askConfirm`, `bkConfirm`) are pinned at 70.
 
 ## Rules that must not break
 - The ledger stays free of gating. No shift, no attendance, nothing may block logging money or add a tap.
@@ -132,6 +163,15 @@ and it never touches «إجمالي الإيرادات». A deposit into the poo
   - the transfer pad prints the pool balance and what it becomes while typing, and confirms before the pool goes
     below zero.
   - no more prefill of the income name (empty → «إيراد عام»).
+- **3.3.6** expenses split by shift (see the section above), plus two bugs the shift work uncovered:
+  - every expense can be tagged with one of the three shifts, the pad defaults to the last shift used
+    today, the shifts card shows each shift's expenses and net, and rows print their tag; formulas and the
+    day total are untouched, legacy rows stay «بدون شفت»;
+  - the default shift names became شفت مورنينج / شفت إيفنينج / شفت نايت (one-time migration, see above);
+  - saving a transfer no longer jumps the page back: `savePad` fell through to its own `save/closePad`
+    after `doSaveTransfer` had already done both, so `closePad` ran twice and the second `history.back()`
+    left the app (this was live in 3.3.5 and would hit him on the next transfer he saved);
+  - the number pad opened from a nested sheet (الأيام → تعديل) now stacks above it.
 - **3.3.5** the جمعية confusion he hit on Dec 13: he put 12,000 back into the pool as an expense with a new item
   «مردود من الجمعية», the pool stayed at 1,000 because the rule reads the item name literally.
   - «＋ إيداع في الجمعية» button next to the transfer button; same pad, same confirm style, no confirm needed
