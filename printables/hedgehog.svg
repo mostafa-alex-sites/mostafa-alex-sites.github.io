@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 800 1130">
+  <rect width="800" height="1130" fill="#ffffff"/>
+  <g fill="none" stroke="#000000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- ground line -->
+    <path d="M90 880 C 240 858, 560 858, 710 880"/>
+
+    <!-- spikes: big zigzag along the back -->
+    <path d="M170 640
+             L120 600 L150 578
+             L112 540 L160 528
+             L140 480 L196 486
+             L190 430 L246 452
+             L252 396 L304 430
+             L322 380 L366 424
+             L396 382 L428 432
+             L470 400 L486 452
+             L534 432 L534 486
+             L584 480 L566 530
+             L614 542 L584 586
+             L620 612 L584 640"/>
+
+    <!-- body -->
+    <path d="M180 640 C 190 760, 300 830, 420 830 C 540 830, 620 760, 620 660 C 620 600, 580 560, 520 560 L 280 560 C 220 560, 180 590, 180 640 Z"/>
+
+    <!-- face -->
+    <circle cx="600" cy="700" r="105"/>
+    <path d="M690 700 C 720 700, 735 715, 735 730 C 735 745, 720 752, 700 752"/>
+    <!-- ear -->
+    <path d="M552 648 C 540 604, 582 592, 592 632"/>
+    <circle cx="578" cy="596" r="4" fill="#000000" stroke="none"/>
+    <!-- eye -->
+    <circle cx="640" cy="672" r="13" fill="#000000" stroke="none"/>
+    <circle cx="644" cy="668" r="4" fill="#ffffff" stroke="none"/>
+    <!-- nose -->
+    <ellipse cx="718" cy="726" rx="16" ry="12" fill="#000000" stroke="none"/>
+    <!-- smile -->
+    <path d="M648 760 C 664 782, 696 780, 706 760"/>
+
+    <!-- feet -->
+    <path d="M330 830 C 320 866, 336 878, 362 878 C 388 878, 400 866, 396 830"/>
+    <path d="M470 830 C 462 866, 478 878, 504 878 C 530 878, 542 866, 538 830"/>
+    <!-- toes -->
+    <path d="M348 858 L348 874 M366 858 L366 874 M484 858 L484 874 M502 858 L502 874"/>
+
+    <!-- leaf on the ground -->
+    <path d="M150 900 C 190 872, 236 878, 262 900 C 236 922, 190 926, 150 900 Z"/>
+    <path d="M150 900 C 190 900, 230 900, 262 900"/>
+    <!-- small grass -->
+    <path d="M600 892 C 604 872, 612 866, 620 860 M616 894 C 622 876, 630 872, 640 868"/>
+  </g>
+
+  <!-- title -->
+  <text x="400" y="120" text-anchor="middle" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="46" font-weight="bold" fill="#000000">Qonfoud the Hedgehog</text>
+  <text x="400" y="172" text-anchor="middle" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="24" fill="#000000">A free coloring page from Hekayat Farida</text>
+  <text x="400" y="1050" text-anchor="middle" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" font-size="22" fill="#000000">hekayat-farida-printables.surge.sh</text>
+</svg>
